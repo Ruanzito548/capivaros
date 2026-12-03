@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
 import { characterSlug, getBlizzardToken, inferRole } from "@/lib/blizzard";
+import { getTalentLayouts } from "@/lib/blizzard-talents";
+import { matchTalentTrees } from "@/lib/talent-tree";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 class CharacterNotFoundError extends Error {}
 
@@ -57,6 +60,7 @@ interface BlizzardSpecialization {
   specialization?: { name?: string };
   spent_points?: number;
   talents?: Array<{
+    talent?: { id?: number; name?: string };
     talent_rank?: number;
     name?: string;
     spell?: { id?: number; name?: string };
@@ -233,16 +237,41 @@ async function loadCharacter(name: string, region: string) {
         "Árvore de talentos",
       spentPoints: tree.spent_points || 0,
       talents: (tree.talents || []).map((talent) => ({
-        rank: talent.talent_rank || 1,
+        talentId: talent.talent?.id ?? null,
+        rank: talent.talent_rank ?? 0,
         spellId: talent.spell_tooltip?.spell?.id || talent.spell?.id || null,
         name:
           talent.spell_tooltip?.spell?.name ||
           talent.spell?.name ||
+          talent.talent?.name ||
           talent.name ||
           "Talento",
         description: talent.spell_tooltip?.description || "",
       })),
     }));
+
+    let talentTrees: ReturnType<typeof matchTalentTrees> = null;
+    const hasCompleteSpecializations =
+      Array.isArray(activeGroup?.specializations) &&
+      activeGroup.specializations.every(
+        (tree) => Array.isArray(tree.talents) && Number.isInteger(tree.spent_points)
+      );
+    if (activeGroup && hasCompleteSpecializations && profile.character_class?.id) {
+      try {
+        const layouts = await getTalentLayouts(region, profile.character_class.id);
+        talentTrees = matchTalentTrees(layouts, specializations);
+        if (!talentTrees) {
+          warnings.push("Não foi possível relacionar todos os talentos à árvore.");
+        }
+      } catch (error) {
+        console.error("Erro ao consultar árvores de talentos:", error);
+        warnings.push("Árvore de talentos indisponível.");
+      }
+    } else if (activeGroup && !profile.character_class?.id) {
+      warnings.push("Classe indisponível para montar a árvore de talentos.");
+    } else if (activeGroup && !hasCompleteSpecializations) {
+      warnings.push("Dados de talentos incompletos para montar a árvore.");
+    }
 
     const stats = statsData
       ? {
@@ -290,6 +319,7 @@ async function loadCharacter(name: string, region: string) {
         null,
       equipment,
       specializations,
+      talentTrees,
       stats,
       specName: mainTree?.name || null,
       talentSplit: specializations.length
@@ -306,7 +336,7 @@ async function loadCharacter(name: string, region: string) {
     return data;
 }
 
-const getCachedCharacter = unstable_cache(loadCharacter, ["wow-character-v2"], {
+const getCachedCharacter = unstable_cache(loadCharacter, ["wow-character-v3"], {
   revalidate: 60 * 60,
   tags: ["wow-character"],
 });

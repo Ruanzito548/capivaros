@@ -13,6 +13,8 @@ O roster e os detalhes dos personagens ficam no cache de dados do Next.js por um
 
 No perfil, passe o mouse sobre um equipamento (ou selecione-o no celular ou com o teclado) para ver os atributos fornecidos pela Blizzard. A seta ao lado abre o item no Wowhead.
 
+A aba de talentos usa as posições, ícones e pontos fornecidos pela Blizzard; selecione um talento para ver seus detalhes. As árvores estáticas de cada classe também ficam em cache por uma hora e não são invalidadas pela atualização do roster. Se os dados estiverem indisponíveis ou não puderem ser relacionados com segurança, o perfil mostra a lista de talentos em vez de uma árvore presumida.
+
 ## Getting Started
 
 First, run the development server:

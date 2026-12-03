@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { matchTalentTrees } from "@/lib/talent-tree";
 
 interface GuildMember {
   name: string;
@@ -91,6 +92,7 @@ interface CharacterProfile {
   render: string | null;
   equipment: CharacterEquipment[];
   specializations: CharacterSpecialization[];
+  talentTrees: ReturnType<typeof matchTalentTrees>;
   stats: CharacterStats | null;
   specName: string | null;
   talentSplit: string | null;
@@ -100,6 +102,8 @@ interface CharacterProfile {
   warnings: string[];
   error?: string;
 }
+
+type CharacterTalentTree = NonNullable<CharacterProfile["talentTrees"]>[number];
 
 const CLASS_INFO: Record<number, { name: string; color: string; icon: string }> = {
   1: { name: "Guerreiro", color: "#C79C6E", icon: "⚔️" },
@@ -848,6 +852,90 @@ function EquipmentItem({
 }
 
 
+function TalentTree({ tree }: { tree: CharacterTalentTree }) {
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const selected = tree.nodes.find((node) => node.id === selectedId);
+  const columns = Math.max(4, ...tree.nodes.map((node) => node.column + 1));
+  const rows = Math.max(1, ...tree.nodes.map((node) => node.row + 1));
+  const nodeById = new Map(tree.nodes.map((node) => [node.id, node]));
+
+  return (
+    <section className="min-w-[170px] flex-1 rounded-xl border border-stone-800 bg-black/50 p-2.5">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h4 className="text-xs font-bold uppercase text-amber-400">{tree.name}</h4>
+        <span className="shrink-0 rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-300">
+          {tree.spentPoints} pts
+        </span>
+      </div>
+      <div
+        className="relative grid"
+        style={{
+          gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+          aspectRatio: `${columns} / ${rows}`,
+        }}
+      >
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full text-stone-600"
+          viewBox={`0 0 ${columns * 100} ${rows * 100}`}
+          preserveAspectRatio="none"
+        >
+          {tree.nodes.flatMap((node) => node.lockedBy.map((id) => {
+            const parent = nodeById.get(id);
+            return parent ? (
+              <line
+                key={`${id}-${node.id}`}
+                x1={parent.column * 100 + 50}
+                y1={parent.row * 100 + 50}
+                x2={node.column * 100 + 50}
+                y2={node.row * 100 + 50}
+                stroke="currentColor"
+                strokeWidth="4"
+              />
+            ) : null;
+          }))}
+        </svg>
+        {tree.nodes.map((node) => (
+          <button
+            key={node.id}
+            type="button"
+            style={{ gridColumn: node.column + 1, gridRow: node.row + 1 }}
+            onMouseEnter={() => setSelectedId(node.id)}
+            onFocus={() => setSelectedId(node.id)}
+            onClick={() => setSelectedId(node.id)}
+            aria-label={`${node.name}: ${node.rank} de ${node.maxRank} pontos`}
+            className={`relative z-10 m-[8%] min-h-0 min-w-0 rounded border bg-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${node.rank ? "border-amber-400 text-amber-300" : "border-stone-600 text-stone-400"}`}
+          >
+            {node.icon ? (
+              <img
+                src={node.icon}
+                alt=""
+                className={`h-full w-full rounded object-cover ${node.rank ? "" : "grayscale opacity-50"}`}
+              />
+            ) : (
+              <span className="text-sm font-bold">{node.name.charAt(0)}</span>
+            )}
+            <span className={`absolute -bottom-1 -right-1 rounded border bg-black px-0.5 text-[9px] font-bold ${node.rank ? "border-amber-500 text-amber-300" : "border-stone-700 text-stone-400"}`}>
+              {node.rank}/{node.maxRank}
+            </span>
+          </button>
+        ))}
+      </div>
+      <div aria-live="polite" className="mt-3 min-h-16 rounded-lg border border-stone-800 bg-stone-950/80 p-2 text-[11px] text-stone-300">
+        {selected ? (
+          <>
+            <p className="font-semibold text-amber-300">{selected.name} · {selected.rank}/{selected.maxRank}</p>
+            <p className="mt-1 whitespace-pre-line">{selected.description || "Descrição indisponível."}</p>
+          </>
+        ) : (
+          <p className="text-stone-500">Passe o mouse ou selecione um talento para ver os detalhes.</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function CharacterModal({
   member,
   region,
@@ -1061,13 +1149,29 @@ function CharacterModal({
               )}
 
               {activeTab === "talents" && (
-                <div className="max-h-[56vh] space-y-3 overflow-y-auto pr-1 text-xs">
-                  {detail.specializations.length === 0 ? (
+                <div className="max-h-[56vh] overflow-y-auto pr-1 text-xs">
+                  {detail.talentTrees?.length ? (
+                    <>
+                      <p className="mb-3 text-stone-400">
+                        Talentos destacados são os pontos investidos pelo personagem.
+                      </p>
+                      <div className="flex items-start gap-2 overflow-x-auto pb-2">
+                        {detail.talentTrees.map((tree, index) => (
+                          <TalentTree key={`${tree.name}-${index}`} tree={tree} />
+                        ))}
+                      </div>
+                      {detail.talentTrees.some((tree) => tree.nodes.some((node) => !node.icon)) && (
+                        <p className="mt-2 text-stone-500">Alguns ícones não estão disponíveis na Blizzard.</p>
+                      )}
+                    </>
+                  ) : detail.specializations.length === 0 ? (
                     <p className="py-8 text-center text-stone-500">
                       Talentos indisponíveis na API para este personagem.
                     </p>
                   ) : (
-                    detail.specializations.map((tree) => (
+                    <div className="space-y-3">
+                      <p className="text-amber-300">A árvore visual está indisponível. Veja os talentos informados pela Blizzard:</p>
+                      {detail.specializations.map((tree) => (
                       <div
                         key={tree.name}
                         className="rounded-xl border border-stone-800 bg-black/50 p-3"
@@ -1106,7 +1210,8 @@ function CharacterModal({
                           </div>
                         )}
                       </div>
-                    ))
+                      ))}
+                    </div>
                   )}
                 </div>
               )}
