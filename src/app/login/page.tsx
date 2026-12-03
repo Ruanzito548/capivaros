@@ -1,7 +1,10 @@
 "use client";
 
-import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
 import { getSafeNextPath } from "@/lib/safe-next-path";
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -22,13 +25,38 @@ export default function Login() {
 }
 
 function LoginContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleError, setGoogleError] = useState<string | null>(null);
   const next = getSafeNextPath(searchParams.get("next"));
   const errorKey = searchParams.get("error");
-  const errorMessage = errorKey ? ERROR_MESSAGES[errorKey] ?? ERROR_MESSAGES.server : null;
+  const errorMessage =
+    googleError ??
+    (errorKey ? ERROR_MESSAGES[errorKey] ?? ERROR_MESSAGES.server : null);
   const loginHref = next
     ? `/api/auth/discord?next=${encodeURIComponent(next)}`
     : "/api/auth/discord";
+
+  const handleGoogleLogin = async () => {
+    setGoogleLoading(true);
+    setGoogleError(null);
+
+    try {
+      const { user } = await signInWithPopup(auth, new GoogleAuthProvider());
+      const snapshot = await getDoc(doc(db, "users", user.uid));
+      const hasProfile = Boolean(snapshot.data()?.username);
+
+      router.replace(hasProfile ? next || "/dashboard" : "/complete-profile");
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code !== "auth/popup-closed-by-user" && code !== "auth/cancelled-popup-request") {
+        console.error("Erro ao entrar com Google:", error);
+        setGoogleError("Nao foi possivel entrar com Google. Tente novamente.");
+      }
+      setGoogleLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-transparent text-white px-6 py-16">
@@ -102,6 +130,15 @@ function LoginContent() {
                 >
                   Entrar com Discord
                 </a>
+
+                <button
+                  type="button"
+                  onClick={handleGoogleLogin}
+                  disabled={googleLoading}
+                  className="mt-3 flex w-full items-center justify-center rounded-xl border border-gray-300 bg-white px-6 py-3 font-semibold text-gray-800 transition hover:bg-gray-100 disabled:opacity-60"
+                >
+                  {googleLoading ? "Entrando..." : "Entrar com Google"}
+                </button>
 
                 <div className="mt-8 rounded-2xl border border-red-900/50 bg-[#111]/70 p-5">
                   <p className="text-sm font-semibold text-red-400">
