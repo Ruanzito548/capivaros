@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag, unstable_cache } from "next/cache";
 import {
   characterSlug,
   getBlizzardToken,
@@ -9,7 +10,8 @@ import {
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const CACHE_TTL_MS = 5 * 60 * 1000;
+const CACHE_TTL_SECONDS = 60 * 60;
+const ROSTER_CACHE_TAG = "wow-roster";
 
 interface BlizzardCharacter {
   name?: string;
@@ -67,7 +69,14 @@ interface RosterPayload {
   members: RosterMember[];
 }
 
-let memoryCache: { timestamp: number; payload: RosterPayload } | null = null;
+class IncompleteRosterError extends Error {
+  constructor(public readonly payload: RosterPayload, failures: number) {
+    super(`${failures} consultas de personagens falharam.`);
+  }
+}
+
+const rosterRequests = new Map<string, Promise<RosterPayload>>();
+let incompleteCache: { key: string; expiresAt: number; payload: RosterPayload } | null = null;
 
 function guildSlugFromName(name: string) {
   return name
@@ -93,7 +102,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function getOptionalBlizzardJson<T>(
   url: string,
   token: string,
-  stats?: { failed: number }
+  stats: { failed: number }
 ): Promise<T | null> {
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
@@ -103,19 +112,28 @@ async function getOptionalBlizzardJson<T>(
       });
       if (response.ok) return (await response.json()) as T;
       if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+        if (response.status !== 404) {
+          stats.failed++;
+          console.error(`Falha ao consultar dados do personagem (HTTP ${response.status}).`);
+        }
         return null;
       }
+      if (attempt === 3) break;
       const retryAfter = Number(response.headers.get("retry-after"));
       await sleep(
         Number.isFinite(retryAfter) && retryAfter > 0
           ? Math.min(retryAfter * 1000, 3000)
           : 400 * 2 ** attempt
       );
-    } catch {
+    } catch (error) {
+      if (attempt === 3) {
+        console.error("Falha ao consultar dados do personagem:", error);
+        break;
+      }
       await sleep(400 * 2 ** attempt);
     }
   }
-  if (stats) stats.failed++;
+  stats.failed++;
   return null;
 }
 
@@ -212,28 +230,9 @@ async function getBlizzardJson<T>(url: string, token: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const forceRefresh = searchParams.get("refresh") === "1";
-
-  if (
-    !forceRefresh &&
-    memoryCache &&
-    Date.now() - memoryCache.timestamp < CACHE_TTL_MS
-  ) {
-    return NextResponse.json({
-      ...memoryCache.payload,
-      fromCache: true,
-    });
-  }
-
-  const region = (process.env.WOW_REGION || "us").toLowerCase();
-  const guildName = process.env.WOW_GUILD_NAME || "Capivaros Templários";
-  const guildSlug =
-    process.env.WOW_GUILD_SLUG || guildSlugFromName(guildName);
+async function loadRoster(region: string, guildName: string, guildSlug: string) {
   const namespace = `profile-forever-${region}`;
 
-  try {
     const token = await getBlizzardToken();
     const guildUrl = `https://${region}.api.blizzard.com/data/wow/guild/${encodeURIComponent(guildSlug)}`;
     const query = `namespace=${namespace}&locale=pt_BR`;
@@ -303,13 +302,63 @@ export async function GET(request: Request) {
       members,
     };
 
-    // Resultado incompleto expira logo, para a próxima visita tentar de novo.
-    memoryCache = {
-      timestamp: stats.failed ? Date.now() - CACHE_TTL_MS + 20_000 : Date.now(),
-      payload,
-    };
-    return NextResponse.json(payload);
+    if (stats.failed) throw new IncompleteRosterError(payload, stats.failed);
+    return payload;
+}
+
+function loadRosterOnce(region: string, guildName: string, guildSlug: string) {
+  const key = JSON.stringify([region, guildName, guildSlug]);
+  const existing = rosterRequests.get(key);
+  if (existing) return existing;
+
+  const request = loadRoster(region, guildName, guildSlug).finally(() => {
+    rosterRequests.delete(key);
+  });
+  rosterRequests.set(key, request);
+  return request;
+}
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const region = (process.env.WOW_REGION || "us").toLowerCase();
+  const guildName = process.env.WOW_GUILD_NAME || "Capivaros Templários";
+  const guildSlug = process.env.WOW_GUILD_SLUG || guildSlugFromName(guildName);
+  const cacheKey = JSON.stringify([region, guildName, guildSlug]);
+
+  try {
+    if (searchParams.get("refresh") === "1") {
+      incompleteCache = null;
+      revalidateTag(ROSTER_CACHE_TAG, { expire: 0 });
+      revalidateTag("wow-character", { expire: 0 });
+      return NextResponse.redirect(new URL("/api/roster", request.url), 303);
+    }
+
+    if (incompleteCache?.key === cacheKey && incompleteCache.expiresAt > Date.now()) {
+      return NextResponse.json({ ...incompleteCache.payload, fromCache: true });
+    }
+
+    let fetchedPayload: RosterPayload | undefined;
+    const getCachedRoster = unstable_cache(
+      async (cacheRegion: string, cacheGuildName: string, cacheGuildSlug: string) => {
+        fetchedPayload = await loadRosterOnce(cacheRegion, cacheGuildName, cacheGuildSlug);
+        return fetchedPayload;
+      },
+      ["wow-roster-v1"],
+      { revalidate: CACHE_TTL_SECONDS, tags: [ROSTER_CACHE_TAG] }
+    );
+    const payload = await getCachedRoster(region, guildName, guildSlug);
+    incompleteCache = null;
+    return NextResponse.json({ ...payload, fromCache: fetchedPayload !== payload });
   } catch (error: unknown) {
+    if (error instanceof IncompleteRosterError) {
+      console.error("Roster incompleto:", error.message);
+      incompleteCache = {
+        key: cacheKey,
+        expiresAt: Date.now() + 20_000,
+        payload: error.payload,
+      };
+      return NextResponse.json(error.payload);
+    }
     const message =
       error instanceof Error ? error.message : "Erro desconhecido na API da Blizzard.";
 

@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server";
+import { unstable_cache } from "next/cache";
 import { characterSlug, getBlizzardToken, inferRole } from "@/lib/blizzard";
 
 export const runtime = "nodejs";
+
+class CharacterNotFoundError extends Error {}
+
+class IncompleteCharacterError extends Error {
+  constructor(public readonly data: unknown, warnings: string[]) {
+    super(warnings.join(" "));
+  }
+}
 
 interface BlizzardCharacterProfile {
   name?: string;
@@ -101,23 +110,11 @@ async function getOptionalJson<T>(
   return (await response.json()) as T;
 }
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const name = searchParams.get("name")?.trim();
-
-  if (!name) {
-    return NextResponse.json(
-      { error: "Nome completo do personagem é obrigatório." },
-      { status: 400 }
-    );
-  }
-
-  const region = (process.env.WOW_REGION || "us").toLowerCase();
+async function loadCharacter(name: string, region: string) {
   const namespace = `profile-forever-${region}`;
   const base = `https://${region}.api.blizzard.com/profile/wow/character/${characterSlug(name)}`;
   const query = `namespace=${namespace}&locale=pt_BR`;
 
-  try {
     const token = await getBlizzardToken();
     const profileResponse = await fetch(`${base}?${query}`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -125,12 +122,8 @@ export async function GET(request: Request) {
     });
 
     if (profileResponse.status === 404) {
-      return NextResponse.json(
-        {
-          error:
-            "Perfil indisponível. Personagens abaixo do nível 10, que ainda não deslogaram após atingir esse nível ou que desativaram a exibição pública podem não ter perfil acessível.",
-        },
-        { status: 404 }
+      throw new CharacterNotFoundError(
+        "Perfil indisponível. Personagens abaixo do nível 10, que ainda não deslogaram após atingir esse nível ou que desativaram a exibição pública podem não ter perfil acessível."
       );
     }
 
@@ -253,7 +246,7 @@ export async function GET(request: Request) {
     const fullName =
       [profile.name, profile.surname].filter(Boolean).join(" ") || name;
 
-    return NextResponse.json({
+    const data = {
       name: fullName,
       level: profile.level ?? null,
       classId: profile.character_class?.id ?? null,
@@ -280,8 +273,38 @@ export async function GET(request: Request) {
       gearScore: null,
       warnings,
       fetchedAt: new Date().toISOString(),
-    });
+    };
+    if (warnings.length) throw new IncompleteCharacterError(data, warnings);
+    return data;
+}
+
+const getCachedCharacter = unstable_cache(loadCharacter, ["wow-character-v1"], {
+  revalidate: 60 * 60,
+  tags: ["wow-character"],
+});
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const name = searchParams.get("name")?.trim();
+
+  if (!name) {
+    return NextResponse.json(
+      { error: "Nome completo do personagem é obrigatório." },
+      { status: 400 }
+    );
+  }
+
+  const region = (process.env.WOW_REGION || "us").toLowerCase();
+  try {
+    return NextResponse.json(await getCachedCharacter(name, region));
   } catch (error: unknown) {
+    if (error instanceof CharacterNotFoundError) {
+      return NextResponse.json({ error: error.message }, { status: 404 });
+    }
+    if (error instanceof IncompleteCharacterError) {
+      console.error("Personagem incompleto:", error.message);
+      return NextResponse.json(error.data);
+    }
     const message =
       error instanceof Error ? error.message : "Erro desconhecido na API da Blizzard.";
 

@@ -9,7 +9,7 @@ A página `/time/wowtbc` carrega os personagens diretamente do roster da guilda 
 - `WOW_GUILD_NAME` (opcional; padrão `Capivaros Templários`)
 - `WOW_GUILD_SLUG` (opcional; padrão derivado do nome, preservando acentos)
 
-O endpoint `/api/roster` mantém o resultado em cache por cinco minutos. Use `/api/roster?refresh=1` para atualizar o roster imediatamente. Os cartões permitem abrir o perfil do personagem; `/api/character?name=...` carrega imagem, equipamentos, talentos e atributos sob demanda.
+O roster e os detalhes dos personagens ficam no cache de dados do Next.js por uma hora. Após esse período, o próximo acesso inicia a atualização; não há atualização agendada sem acessos. Use `/api/roster?refresh=1` para atualizar o roster imediatamente e invalidar os detalhes em cache. Os cartões permitem abrir o perfil do personagem; `/api/character?name=...` carrega imagem, equipamentos, talentos e atributos sob demanda. Respostas incompletas por falhas da Blizzard não ficam no cache de uma hora; o roster incompleto é mantido em memória por até 20 segundos antes de tentar novamente. A persistência e o compartilhamento do cache dependem da infraestrutura de hospedagem.
 
 ## Getting Started
 
