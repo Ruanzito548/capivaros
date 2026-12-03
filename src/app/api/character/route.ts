@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { characterSlug, getBlizzardToken, inferRole } from "@/lib/blizzard";
 import { getTalentLayouts } from "@/lib/blizzard-talents";
 import { matchTalentTrees } from "@/lib/talent-tree";
+import { itemAttributes, type BlizzardItemAttributes } from "@/lib/item-attributes";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -29,26 +30,13 @@ interface BlizzardCharacterProfile {
   average_item_level?: number;
 }
 
-interface BlizzardEquipmentItem {
+interface BlizzardEquipmentItem extends BlizzardItemAttributes {
   slot?: { type?: string; name?: string };
   item?: { id?: number };
   id?: number;
   name?: string;
   quality?: { type?: string };
   level?: { value?: number } | number;
-  armor?: { value?: number; display?: { display_string?: string } };
-  stats?: Array<{
-    value?: number;
-    type?: { name?: string };
-    display?: { display_string?: string };
-  }>;
-  weapon?: {
-    damage?: { display_string?: string };
-    attack_speed?: { display_string?: string };
-    dps?: { display_string?: string };
-  };
-  enchantments?: Array<{ display_string?: string }>;
-  spells?: Array<{ description?: string }>;
   media?: {
     assets?: Array<{ key?: string; value?: string }>;
     key?: { href?: string };
@@ -209,21 +197,7 @@ async function loadCharacter(name: string, region: string) {
               ? item.level
               : item.level?.value ?? null,
           icon,
-          attributes: [
-            item.weapon?.damage?.display_string,
-            item.weapon?.attack_speed?.display_string,
-            item.weapon?.dps?.display_string,
-            item.armor?.display?.display_string ??
-              (item.armor?.value != null ? `${item.armor.value} Armadura` : undefined),
-            ...(item.stats ?? []).map((stat) =>
-              stat.display?.display_string ??
-              (stat.value != null && stat.type?.name
-                ? `${stat.value >= 0 ? "+" : ""}${stat.value} ${stat.type.name}`
-                : undefined)
-            ),
-            ...(item.enchantments ?? []).map((enchantment) => enchantment.display_string),
-            ...(item.spells ?? []).map((spell) => spell.description),
-          ].filter((line): line is string => typeof line === "string" && line.trim().length > 0),
+          ...itemAttributes(item),
         };
       })
     );
@@ -336,7 +310,7 @@ async function loadCharacter(name: string, region: string) {
     return data;
 }
 
-const getCachedCharacter = unstable_cache(loadCharacter, ["wow-character-v3"], {
+const getCachedCharacter = unstable_cache(loadCharacter, ["wow-character-v4"], {
   revalidate: 60 * 60,
   tags: ["wow-character"],
 });

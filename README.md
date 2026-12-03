@@ -11,9 +11,9 @@ A página `/time/wowtbc` carrega os personagens diretamente do roster da guilda 
 
 O roster e os detalhes dos personagens ficam no cache de dados do Next.js por uma hora. Após esse período, o próximo acesso inicia a atualização; não há atualização agendada sem acessos. Use `/api/roster?refresh=1` para atualizar o roster imediatamente e invalidar os detalhes em cache. Os cartões permitem abrir o perfil do personagem; `/api/character?name=...` carrega imagem, equipamentos, talentos e atributos sob demanda. Respostas incompletas por falhas da Blizzard não ficam no cache de uma hora; o roster incompleto é mantido em memória por até 20 segundos antes de tentar novamente. A persistência e o compartilhamento do cache dependem da infraestrutura de hospedagem.
 
-No perfil, passe o mouse sobre um equipamento (ou selecione-o no celular ou com o teclado) para ver os atributos fornecidos pela Blizzard. A seta ao lado abre o item no Wowhead.
+No perfil, passe o mouse sobre um equipamento (ou selecione-o no celular ou com o teclado) para ver os atributos e as cores fornecidos pela Blizzard. Encantamentos e efeitos sem cor informada aparecem em verde. A seta ao lado abre o item no Wowhead.
 
-A aba de talentos usa as posições, ícones e pontos fornecidos pela Blizzard; selecione um talento para ver seus detalhes. As árvores estáticas de cada classe também ficam em cache por uma hora e não são invalidadas pela atualização do roster. Se os dados estiverem indisponíveis ou não puderem ser relacionados com segurança, o perfil mostra a lista de talentos em vez de uma árvore presumida.
+A aba de talentos usa as posições, ícones e pontos fornecidos pela Blizzard; passe o mouse ou selecione um talento para ver seus detalhes junto ao ícone. As árvores estáticas de cada classe também ficam em cache por uma hora e não são invalidadas pela atualização do roster. Se os dados estiverem indisponíveis ou não puderem ser relacionados com segurança, o perfil mostra a lista de talentos em vez de uma árvore presumida.
 
 ## Getting Started
 

@@ -45,6 +45,7 @@ interface CharacterEquipment {
   level: number | null;
   icon: string | null;
   attributes: string[];
+  attributeColors?: (string | null)[];
 }
 
 interface CharacterTalent {
@@ -716,6 +717,116 @@ function professionIcon(name: string) {
   return icons.find(([term]) => key.includes(term))?.[1] ?? "🛠";
 }
 
+function WowTooltip({
+  open,
+  onOpen,
+  onClose,
+  content,
+  children,
+}: {
+  open: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  content: React.ReactNode;
+  children: (props: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    ref: React.RefObject<HTMLButtonElement | null>;
+  }) => React.ReactNode;
+}) {
+  const [position, setPosition] = useState({ left: 8, top: 8 });
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const tooltipId = useId();
+  useLayoutEffect(() => {
+    if (!open) return;
+
+    const positionTooltip = () => {
+      const trigger = triggerRef.current;
+      const tooltip = tooltipRef.current;
+      if (!trigger || !tooltip) return;
+
+      const bounds = trigger.getBoundingClientRect();
+      const width = tooltip.offsetWidth;
+      const height = tooltip.offsetHeight;
+      const right = bounds.right + 8;
+      const left = bounds.left - width - 8;
+      setPosition({
+        left: right + width <= window.innerWidth - 8
+          ? right
+          : left >= 8
+            ? left
+            : Math.max(8, Math.min(bounds.left, window.innerWidth - width - 8)),
+        top: Math.max(8, Math.min(bounds.top, window.innerHeight - height - 8)),
+      });
+    };
+
+    positionTooltip();
+    window.addEventListener("resize", positionTooltip);
+    const closeOnScroll = (event: Event) => {
+      if (event.target instanceof Node && tooltipRef.current?.contains(event.target)) return;
+      onClose();
+    };
+    window.addEventListener("scroll", closeOnScroll, true);
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !triggerRef.current?.contains(event.target) &&
+        !tooltipRef.current?.contains(event.target)
+      ) onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape, true);
+    window.addEventListener("pointerdown", closeOnOutsidePress, true);
+    return () => {
+      window.removeEventListener("resize", positionTooltip);
+      window.removeEventListener("scroll", closeOnScroll, true);
+      window.removeEventListener("keydown", closeOnEscape, true);
+      window.removeEventListener("pointerdown", closeOnOutsidePress, true);
+    };
+  }, [open, onClose]);
+
+  return (
+    <>
+      {children({
+        ref: triggerRef,
+        "aria-describedby": open ? tooltipId : undefined,
+        onMouseEnter: onOpen,
+        onMouseLeave: (event) => {
+          if (
+            document.activeElement !== event.currentTarget &&
+            !(event.relatedTarget instanceof Node && tooltipRef.current?.contains(event.relatedTarget))
+          ) onClose();
+        },
+        onFocus: onOpen,
+        onBlur: onClose,
+        onClick: onOpen,
+      })}
+      {open && createPortal(
+        <div
+          ref={tooltipRef}
+          id={tooltipId}
+          role="tooltip"
+          style={{ left: position.left, top: position.top }}
+          onMouseLeave={(event) => {
+            if (
+              document.activeElement !== triggerRef.current &&
+              !(event.relatedTarget instanceof Node && triggerRef.current?.contains(event.relatedTarget))
+            ) onClose();
+          }}
+          className="fixed z-[60] max-h-[calc(100vh-1rem)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border border-[#777] bg-[#0b0b13]/95 p-3 font-[Arial,sans-serif] text-[13px] leading-[1.45] text-white shadow-[0_0_0_1px_#000,0_4px_18px_#000]"
+        >
+          {content}
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
+
 function EquipmentItem({
   item,
   label,
@@ -729,83 +840,59 @@ function EquipmentItem({
   onOpen: () => void;
   onClose: () => void;
 }) {
-  const [position, setPosition] = useState({ left: 8, top: 8 });
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const tooltipRef = useRef<HTMLDivElement>(null);
-  const tooltipId = useId();
   const qualityStyle = QUALITY_STYLES[item.quality] || QUALITY_STYLES.COMMON;
-
-  useLayoutEffect(() => {
-    if (!open) return;
-
-    const positionTooltip = () => {
-      const trigger = triggerRef.current;
-      const tooltip = tooltipRef.current;
-      if (!trigger || !tooltip) return;
-
-      const bounds = trigger.getBoundingClientRect();
-      const width = tooltip.offsetWidth;
-      const height = tooltip.offsetHeight;
-      setPosition({
-        left: Math.max(8, Math.min(bounds.left, window.innerWidth - width - 8)),
-        top: Math.max(8, Math.min(bounds.bottom + 8, window.innerHeight - height - 8)),
-      });
-    };
-
-    positionTooltip();
-    window.addEventListener("resize", positionTooltip);
-    const closeOnScroll = (event: Event) => {
-      if (event.target instanceof Node && tooltipRef.current?.contains(event.target)) return;
-      onClose();
-    };
-    window.addEventListener("scroll", closeOnScroll, true);
-    return () => {
-      window.removeEventListener("resize", positionTooltip);
-      window.removeEventListener("scroll", closeOnScroll, true);
-    };
-  }, [open, onClose]);
 
   return (
     <div className="flex items-center rounded-lg border border-stone-800 bg-stone-900/90 transition hover:border-amber-500/60">
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-describedby={open ? tooltipId : undefined}
-        onMouseEnter={onOpen}
-        onMouseLeave={(event) => {
-          if (
-            document.activeElement !== event.currentTarget &&
-            !(event.relatedTarget instanceof Node && tooltipRef.current?.contains(event.relatedTarget))
-          ) onClose();
-        }}
-        onFocus={onOpen}
-        onBlur={onClose}
-        onClick={onOpen}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.stopPropagation();
-            onClose();
-          }
-        }}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+      <WowTooltip
+        open={open}
+        onOpen={onOpen}
+        onClose={onClose}
+        content={
+          <>
+            <p className={`font-bold ${qualityStyle.split(" ").pop()}`}>{item.name}</p>
+            <p className="mt-1 text-stone-300">
+              {item.slotName || label}{item.level ? ` · iLvl ${item.level}` : ""}
+            </p>
+            {item.attributes?.length ? (
+              <ul className="mt-2 whitespace-pre-line">
+                {item.attributes.map((attribute, index) => (
+                  <li key={`${index}-${attribute}`} style={{ color: item.attributeColors?.[index] ?? undefined }}>
+                    {attribute}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-stone-400">Atributos não informados pela Blizzard.</p>
+            )}
+          </>
+        }
       >
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded border bg-black ${qualityStyle}`}>
-          {item.icon ? (
-            <img src={item.icon} alt="" className="h-full w-full object-cover" />
-          ) : (
-            "⚔"
-          )}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className={`block truncate text-[11px] font-semibold ${qualityStyle.split(" ").pop()}`}>
-            {item.name}
-          </span>
-          <span className="block truncate text-[10px] text-stone-400">
-            {item.slotName || label}
-            {item.level ? ` · iLvl ${item.level}` : ""}
-          </span>
-        </span>
-      </button>
+        {(triggerProps) => (
+          <button
+            {...triggerProps}
+            type="button"
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+          >
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded border bg-black ${qualityStyle}`}>
+              {item.icon ? (
+                <img src={item.icon} alt="" className="h-full w-full object-cover" />
+              ) : (
+                "⚔"
+              )}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className={`block truncate text-[11px] font-semibold ${qualityStyle.split(" ").pop()}`}>
+                {item.name}
+              </span>
+              <span className="block truncate text-[10px] text-stone-400">
+                {item.slotName || label}
+                {item.level ? ` · iLvl ${item.level}` : ""}
+              </span>
+            </span>
+          </button>
+        )}
+      </WowTooltip>
       {item.itemId && (
         <a
           href={`https://www.wowhead.com/forever/pt/item=${item.itemId}`}
@@ -817,44 +904,22 @@ function EquipmentItem({
           ↗
         </a>
       )}
-      {open && createPortal(
-        <div
-          ref={tooltipRef}
-          id={tooltipId}
-          role="tooltip"
-          style={{ left: position.left, top: position.top }}
-          onMouseLeave={(event) => {
-            if (
-              document.activeElement !== triggerRef.current &&
-              !(event.relatedTarget instanceof Node && triggerRef.current?.contains(event.relatedTarget))
-            ) onClose();
-          }}
-          className="fixed z-[60] max-h-[calc(100vh-1rem)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-amber-700/70 bg-[#100e11] p-3 text-xs text-stone-200 shadow-xl"
-        >
-          <p className={`font-bold ${qualityStyle.split(" ").pop()}`}>{item.name}</p>
-          <p className="mt-1 text-stone-400">
-            {item.slotName || label}{item.level ? ` · iLvl ${item.level}` : ""}
-          </p>
-          {item.attributes?.length ? (
-            <ul className="mt-2 space-y-1 whitespace-pre-line">
-              {item.attributes.map((attribute, index) => (
-                <li key={`${index}-${attribute}`}>{attribute}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-2 text-stone-400">Atributos não informados pela Blizzard.</p>
-          )}
-        </div>,
-        document.body
-      )}
     </div>
   );
 }
 
 
-function TalentTree({ tree }: { tree: CharacterTalentTree }) {
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const selected = tree.nodes.find((node) => node.id === selectedId);
+function TalentTree({
+  tree,
+  treeIndex,
+  activeTalent,
+  setActiveTalent,
+}: {
+  tree: CharacterTalentTree;
+  treeIndex: number;
+  activeTalent: string | null;
+  setActiveTalent: React.Dispatch<React.SetStateAction<string | null>>;
+}) {
   const columns = Math.max(4, ...tree.nodes.map((node) => node.column + 1));
   const rows = Math.max(1, ...tree.nodes.map((node) => node.row + 1));
   const nodeById = new Map(tree.nodes.map((node) => [node.id, node]));
@@ -896,43 +961,66 @@ function TalentTree({ tree }: { tree: CharacterTalentTree }) {
             ) : null;
           }))}
         </svg>
-        {tree.nodes.map((node) => (
-          <button
-            key={node.id}
-            type="button"
-            style={{ gridColumn: node.column + 1, gridRow: node.row + 1 }}
-            onMouseEnter={() => setSelectedId(node.id)}
-            onFocus={() => setSelectedId(node.id)}
-            onClick={() => setSelectedId(node.id)}
-            aria-label={`${node.name}: ${node.rank} de ${node.maxRank} pontos`}
-            className={`relative z-10 m-[8%] min-h-0 min-w-0 rounded border bg-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${node.rank ? "border-amber-400 text-amber-300" : "border-stone-600 text-stone-400"}`}
-          >
-            {node.icon ? (
-              <img
-                src={node.icon}
-                alt=""
-                className={`h-full w-full rounded object-cover ${node.rank ? "" : "grayscale opacity-50"}`}
-              />
-            ) : (
-              <span className="text-sm font-bold">{node.name.charAt(0)}</span>
-            )}
-            <span className={`absolute -bottom-1 -right-1 rounded border bg-black px-0.5 text-[9px] font-bold ${node.rank ? "border-amber-500 text-amber-300" : "border-stone-700 text-stone-400"}`}>
-              {node.rank}/{node.maxRank}
-            </span>
-          </button>
-        ))}
-      </div>
-      <div aria-live="polite" className="mt-3 min-h-16 rounded-lg border border-stone-800 bg-stone-950/80 p-2 text-[11px] text-stone-300">
-        {selected ? (
-          <>
-            <p className="font-semibold text-amber-300">{selected.name} · {selected.rank}/{selected.maxRank}</p>
-            <p className="mt-1 whitespace-pre-line">{selected.description || "Descrição indisponível."}</p>
-          </>
-        ) : (
-          <p className="text-stone-500">Passe o mouse ou selecione um talento para ver os detalhes.</p>
-        )}
+        {tree.nodes.map((node) => {
+          const key = `${treeIndex}-${node.id}`;
+          return (
+            <WowTooltip
+              key={node.id}
+              open={activeTalent === key}
+              onOpen={() => setActiveTalent(key)}
+              onClose={() => setActiveTalent((active) => active === key ? null : active)}
+              content={
+                <>
+                  <p className="font-bold text-[#ffd100]">{node.name}</p>
+                  <p className="text-stone-300">Pontos: {node.rank}/{node.maxRank}</p>
+                  <p className="mt-2 whitespace-pre-line">{node.description || "Descrição indisponível."}</p>
+                </>
+              }
+            >
+              {(triggerProps) => (
+                <button
+                  {...triggerProps}
+                  type="button"
+                  style={{ gridColumn: node.column + 1, gridRow: node.row + 1 }}
+                  aria-label={`${node.name}: ${node.rank} de ${node.maxRank} pontos`}
+                  className={`relative z-10 m-[8%] min-h-0 min-w-0 rounded border bg-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${node.rank ? "border-amber-400 text-amber-300" : "border-stone-600 text-stone-400"}`}
+                >
+                  {node.icon ? (
+                    <img
+                      src={node.icon}
+                      alt=""
+                      className={`h-full w-full rounded object-cover ${node.rank ? "" : "grayscale opacity-50"}`}
+                    />
+                  ) : (
+                    <span className="text-sm font-bold">{node.name.charAt(0)}</span>
+                  )}
+                  <span className={`absolute -bottom-1 -right-1 rounded border bg-black px-0.5 text-[9px] font-bold ${node.rank ? "border-amber-500 text-amber-300" : "border-stone-700 text-stone-400"}`}>
+                    {node.rank}/{node.maxRank}
+                  </span>
+                </button>
+              )}
+            </WowTooltip>
+          );
+        })}
       </div>
     </section>
+  );
+}
+
+function TalentTrees({ trees }: { trees: CharacterTalentTree[] }) {
+  const [activeTalent, setActiveTalent] = useState<string | null>(null);
+  return (
+    <div className="flex items-start gap-2 overflow-x-auto pb-2">
+      {trees.map((tree, index) => (
+        <TalentTree
+          key={`${tree.name}-${index}`}
+          tree={tree}
+          treeIndex={index}
+          activeTalent={activeTalent}
+          setActiveTalent={setActiveTalent}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -1149,17 +1237,13 @@ function CharacterModal({
               )}
 
               {activeTab === "talents" && (
-                <div className="max-h-[56vh] overflow-y-auto pr-1 text-xs">
+                <div className="max-h-[56vh] overflow-y-auto pr-1 font-[Arial,sans-serif] text-xs">
                   {detail.talentTrees?.length ? (
                     <>
                       <p className="mb-3 text-stone-400">
-                        Talentos destacados são os pontos investidos pelo personagem.
+                        Talentos destacados são os pontos investidos. Passe o mouse ou selecione um talento para ver os detalhes.
                       </p>
-                      <div className="flex items-start gap-2 overflow-x-auto pb-2">
-                        {detail.talentTrees.map((tree, index) => (
-                          <TalentTree key={`${tree.name}-${index}`} tree={tree} />
-                        ))}
-                      </div>
+                      <TalentTrees trees={detail.talentTrees} />
                       {detail.talentTrees.some((tree) => tree.nodes.some((node) => !node.icon)) && (
                         <p className="mt-2 text-stone-500">Alguns ícones não estão disponíveis na Blizzard.</p>
                       )}
