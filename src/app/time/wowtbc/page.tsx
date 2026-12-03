@@ -603,29 +603,27 @@ export default function WowTbcPage() {
                     </div>
 
                     <div className="my-2.5 grid grid-cols-2 gap-2 text-center">
-                      <Metric label="ILVL" value={member.avgIlvl ?? "—"} />
-                      <Metric
-                        label="GEARSCORE"
-                        value={member.gearScore ?? "—"}
-                        highlight
-                      />
+                      {[0, 1].map((slot) => {
+                        const profession = member.professions?.[slot];
+                        return (
+                          <div
+                            key={slot}
+                            className="rounded-lg border border-stone-800/80 bg-black/40 px-1 py-1.5"
+                          >
+                            <p className="text-lg leading-none">
+                              {profession ? professionIcon(profession.name) : "➖"}
+                            </p>
+                            <p className="mt-1 truncate text-[10px] font-semibold text-stone-300">
+                              {profession ? profession.name : "—"}
+                            </p>
+                            <p className="text-sm font-extrabold text-amber-400">
+                              {profession?.skill ?? "—"}
+                            </p>
+                          </div>
+                        );
+                      })}
                     </div>
 
-                    <div className="flex min-h-[22px] flex-wrap gap-1 text-[10px]">
-                      {member.professions?.length ? (
-                        member.professions.map((profession) => (
-                          <span
-                            key={profession.name}
-                            className="rounded-full border border-stone-700 bg-black/40 px-2 py-0.5 text-stone-300"
-                          >
-                            🛠 {profession.name}
-                            {profession.skill !== null ? ` ${profession.skill}` : ""}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-stone-600">🛠 Sem profissão</span>
-                      )}
-                    </div>
                     <div className="flex items-center justify-between pt-1 text-[10px] text-stone-500">
                       <span className="text-emerald-400/80">
                         {member.found
@@ -682,28 +680,36 @@ function SummaryPanel({
   );
 }
 
-function Metric({
-  label,
-  value,
-  highlight = false,
-}: {
-  label: string;
-  value: string | number;
-  highlight?: boolean;
-}) {
-  return (
-    <div className="rounded-lg border border-stone-800/80 bg-black/40 py-1.5">
-      <p className="text-[9px] font-semibold uppercase text-stone-500">{label}</p>
-      <p
-        className={`text-sm font-extrabold ${
-          highlight ? "text-amber-400" : "text-stone-200"
-        }`}
-      >
-        {value}
-      </p>
-    </div>
-  );
+function professionIcon(name: string) {
+  const key = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const icons: [string, string][] = [
+    ["alchem", "⚗️"],
+    ["alquim", "⚗️"],
+    ["blacksmith", "⚒️"],
+    ["ferrar", "⚒️"],
+    ["enchant", "✨"],
+    ["encant", "✨"],
+    ["engineer", "⚙️"],
+    ["engenh", "⚙️"],
+    ["herb", "🌿"],
+    ["fitoter", "🌿"],
+    ["leatherwork", "🧵"],
+    ["curtum", "🧵"],
+    ["mining", "⛏️"],
+    ["minera", "⛏️"],
+    ["skinning", "🔪"],
+    ["esfola", "🔪"],
+    ["tailor", "🪡"],
+    ["alfaiat", "🪡"],
+    ["jewel", "💎"],
+    ["joalh", "💎"],
+  ];
+  return icons.find(([term]) => key.includes(term))?.[1] ?? "🛠";
 }
+
 
 function CharacterModal({
   member,
