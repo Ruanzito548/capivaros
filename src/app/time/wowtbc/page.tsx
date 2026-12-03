@@ -425,7 +425,7 @@ export default function WowTbcPage() {
 
           <SummaryPanel title="COMPOSIÇÃO">
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm font-bold">
-              {classCounts.slice(0, 4).map(([classId, count]) => {
+              {classCounts.map(([classId, count]) => {
                 const info = CLASS_INFO[classId];
                 return (
                   <span key={classId} style={{ color: info?.color || "#a8a29e" }}>
