@@ -50,6 +50,7 @@ interface RosterMember {
   specName: string | null;
   talentSplit: string | null;
   role: string | null;
+  professions: Array<{ name: string; skill: number | null }>;
 }
 
 interface RosterPayload {
@@ -112,7 +113,7 @@ async function enrichMember(
 
   const base = `https://${region}.api.blizzard.com/profile/wow/character/${characterSlug(member.name)}`;
   const query = `namespace=${namespace}&locale=pt_BR`;
-  const [profile, specs, media] = await Promise.all([
+  const [profile, specs, media, professionData] = await Promise.all([
     getOptionalBlizzardJson<{
       last_login_timestamp?: number;
       equipped_item_level?: number;
@@ -132,7 +133,24 @@ async function enrichMember(
       `${base}/character-media?${query}`,
       token
     ),
+    getOptionalBlizzardJson<{
+      primaries?: Array<{
+        profession?: { name?: string };
+        skill_points?: number;
+        tiers?: Array<{ skill_points?: number }>;
+      }>;
+    }>(`${base}/professions?${query}`, token),
   ]);
+
+  const professions = (professionData?.primaries || [])
+    .map((entry) => ({
+      name: entry.profession?.name || "",
+      skill: finiteNumber(
+        entry.skill_points ?? entry.tiers?.[0]?.skill_points
+      ),
+    }))
+    .filter((profession) => profession.name)
+    .slice(0, 2);
 
   const groups = specs?.specialization_groups || [];
   const trees = (
@@ -157,6 +175,7 @@ async function enrichMember(
     specName: mainTree?.points ? mainTree.name || null : null,
     talentSplit: trees.length ? trees.map((tree) => tree.points).join("/") : null,
     role: mainTree?.points ? inferRole(mainTree.name || null) : null,
+    professions,
   };
 }
 
@@ -235,6 +254,7 @@ export async function GET(request: Request) {
         specName: null,
         talentSplit: null,
         role: null,
+        professions: [],
       } satisfies RosterMember;
     });
 

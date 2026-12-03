@@ -20,6 +20,7 @@ interface GuildMember {
   specName: string | null;
   talentSplit: string | null;
   role: string | null;
+  professions: Array<{ name: string; skill: number | null }>;
 }
 
 interface GuildRoster {
@@ -100,6 +101,7 @@ interface CharacterProfile {
 
 const CLASS_INFO: Record<number, { name: string; color: string; icon: string }> = {
   1: { name: "Guerreiro", color: "#C79C6E", icon: "⚔️" },
+  2: { name: "Paladino", color: "#F58CBA", icon: "🛡️" },
   3: { name: "Caçador", color: "#ABD473", icon: "🏹" },
   4: { name: "Ladino", color: "#FFF569", icon: "🗡️" },
   5: { name: "Sacerdote", color: "#FFFFFF", icon: "✨" },
@@ -175,6 +177,7 @@ export default function WowTbcPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [selectedClass, setSelectedClass] = useState("all");
+  const [selectedProfession, setSelectedProfession] = useState("all");
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [detail, setDetail] = useState<CharacterProfile | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -293,6 +296,16 @@ export default function WowTbcPage() {
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
   }, [roster]);
 
+  const professionCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const member of roster?.members ?? []) {
+      for (const profession of member.professions ?? []) {
+        counts.set(profession.name, (counts.get(profession.name) || 0) + 1);
+      }
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [roster]);
+
   const filteredMembers = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase("pt-BR");
     return (roster?.members ?? []).filter((member) => {
@@ -301,9 +314,12 @@ export default function WowTbcPage() {
         .includes(normalizedSearch);
       const matchesClass =
         selectedClass === "all" || String(member.classId) === selectedClass;
-      return matchesName && matchesClass;
+      const matchesProfession =
+        selectedProfession === "all" ||
+        (member.professions ?? []).some((p) => p.name === selectedProfession);
+      return matchesName && matchesClass && matchesProfession;
     });
-  }, [roster, search, selectedClass]);
+  }, [roster, search, selectedClass, selectedProfession]);
 
   const activeCount = (roster?.members ?? []).filter((member) => member.found).length;
   const lowLevelCount = (roster?.total ?? 0) - activeCount;
@@ -477,6 +493,28 @@ export default function WowTbcPage() {
           })}
         </section>
 
+        {professionCounts.length > 0 && (
+          <section className="mb-8 -mt-4 flex flex-wrap gap-2">
+            <ClassFilter
+              active={selectedProfession === "all"}
+              label="Todas profissões"
+              icon="🛠"
+              count={roster?.members.length ?? 0}
+              onClick={() => setSelectedProfession("all")}
+            />
+            {professionCounts.map(([name, count]) => (
+              <ClassFilter
+                key={name}
+                active={selectedProfession === name}
+                label={name}
+                icon="🛠"
+                count={count}
+                onClick={() => setSelectedProfession(name)}
+              />
+            ))}
+          </section>
+        )}
+
         <div className="mb-6 text-center">
           <h2 className="text-xs font-bold uppercase tracking-[0.25em] text-stone-400">
             PLACAR DO CLÃ
@@ -586,6 +624,22 @@ export default function WowTbcPage() {
                         value={member.gearScore ?? "—"}
                         highlight
                       />
+                    </div>
+
+                    <div className="flex min-h-[22px] flex-wrap gap-1 text-[10px]">
+                      {member.professions?.length ? (
+                        member.professions.map((profession) => (
+                          <span
+                            key={profession.name}
+                            className="rounded-full border border-stone-700 bg-black/40 px-2 py-0.5 text-stone-300"
+                          >
+                            🛠 {profession.name}
+                            {profession.skill !== null ? ` ${profession.skill}` : ""}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-stone-600">🛠 Sem profissão</span>
+                      )}
                     </div>
                     <div className="flex items-center justify-between pt-1 text-[10px] text-stone-500">
                       <span className="text-emerald-400/80">
