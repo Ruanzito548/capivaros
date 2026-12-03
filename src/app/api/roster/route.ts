@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
+import {
+  characterSlug,
+  getBlizzardToken,
+  inferRole,
+  mapWithConcurrency,
+} from "@/lib/blizzard";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -79,36 +86,78 @@ function finiteNumber(value: unknown): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
-async function getBlizzardToken() {
-  const clientId = process.env.BLIZZARD_CLIENT_ID;
-  const clientSecret = process.env.BLIZZARD_CLIENT_SECRET;
-
-  if (!clientId || !clientSecret) {
-    throw new Error(
-      "Configure BLIZZARD_CLIENT_ID e BLIZZARD_CLIENT_SECRET para carregar a guilda."
-    );
+async function getOptionalBlizzardJson<T>(
+  url: string,
+  token: string
+): Promise<T | null> {
+  try {
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    return response.ok ? ((await response.json()) as T) : null;
+  } catch {
+    return null;
   }
+}
 
-  const response = await fetch("https://oauth.battle.net/token", {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: "grant_type=client_credentials",
-    cache: "no-store",
-  });
+// Busca render, talentos e item level para que os cards já cheguem completos.
+async function enrichMember(
+  member: RosterMember,
+  region: string,
+  namespace: string,
+  token: string
+): Promise<RosterMember> {
+  if (!member.found) return member;
 
-  if (!response.ok) {
-    throw new Error(`Falha ao autenticar na Blizzard (HTTP ${response.status}).`);
-  }
+  const base = `https://${region}.api.blizzard.com/profile/wow/character/${characterSlug(member.name)}`;
+  const query = `namespace=${namespace}&locale=pt_BR`;
+  const [profile, specs, media] = await Promise.all([
+    getOptionalBlizzardJson<{
+      last_login_timestamp?: number;
+      equipped_item_level?: number;
+      average_item_level?: number;
+    }>(`${base}?${query}`, token),
+    getOptionalBlizzardJson<{
+      specialization_groups?: Array<{
+        is_active?: boolean;
+        specializations?: Array<{
+          specialization_name?: string;
+          specialization?: { name?: string };
+          spent_points?: number;
+        }>;
+      }>;
+    }>(`${base}/specializations?${query}`, token),
+    getOptionalBlizzardJson<{ assets?: Array<{ key?: string; value?: string }> }>(
+      `${base}/character-media?${query}`,
+      token
+    ),
+  ]);
 
-  const data = (await response.json()) as { access_token?: string };
-  if (!data.access_token) {
-    throw new Error("A Blizzard não retornou um token de acesso.");
-  }
+  const groups = specs?.specialization_groups || [];
+  const trees = (
+    (groups.find((group) => group.is_active) || groups[0])?.specializations || []
+  ).map((tree) => ({
+    name: tree.specialization_name || tree.specialization?.name || "",
+    points: tree.spent_points || 0,
+  }));
+  const mainTree = [...trees].sort((a, b) => b.points - a.points)[0];
 
-  return data.access_token;
+  return {
+    ...member,
+    render:
+      media?.assets?.find((asset) => asset.key === "main-raw")?.value ||
+      media?.assets?.find((asset) => asset.key === "main")?.value ||
+      media?.assets?.find((asset) => asset.key === "inset")?.value ||
+      null,
+    lastLogin: finiteNumber(profile?.last_login_timestamp),
+    avgIlvl: finiteNumber(
+      profile?.equipped_item_level ?? profile?.average_item_level
+    ),
+    specName: mainTree?.points ? mainTree.name || null : null,
+    talentSplit: trees.length ? trees.map((tree) => tree.points).join("/") : null,
+    role: mainTree?.points ? inferRole(mainTree.name || null) : null,
+  };
 }
 
 async function getBlizzardJson<T>(url: string, token: string): Promise<T> {
@@ -161,7 +210,7 @@ export async function GET(request: Request) {
     const rawMembers = Array.isArray(rosterData.members)
       ? rosterData.members
       : [];
-    const members = rawMembers.map(({ character = {}, rank }) => {
+    const baseMembers = rawMembers.map(({ character = {}, rank }) => {
       const level = finiteNumber(character.level);
       const fullName = [character.name, character.surname]
         .filter(Boolean)
@@ -188,6 +237,10 @@ export async function GET(request: Request) {
         role: null,
       } satisfies RosterMember;
     });
+
+    const members = await mapWithConcurrency(baseMembers, 8, (member) =>
+      enrichMember(member, region, namespace, token)
+    );
 
     members.sort(
       (a, b) =>

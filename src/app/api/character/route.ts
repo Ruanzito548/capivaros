@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { characterSlug, getBlizzardToken, inferRole } from "@/lib/blizzard";
 
 export const runtime = "nodejs";
 
@@ -66,12 +67,6 @@ interface BlizzardStats {
   mana_regen?: unknown;
 }
 
-function characterSlug(name: string) {
-  return encodeURIComponent(
-    name.normalize("NFC").trim().toLocaleLowerCase("pt-BR").replace(/\s+/g, "-")
-  );
-}
-
 function numericValue(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) {
     return value;
@@ -84,47 +79,6 @@ function numericValue(value: unknown): number | null {
   }
 
   return null;
-}
-
-function inferRole(specName: string | null) {
-  const spec = (specName || "").toLocaleLowerCase("pt-BR");
-  if (/protection|guardian|tank|proteção|guardião/.test(spec)) return "TANK";
-  if (/restoration|holy|discipline|restauração|sagrado|disciplina/.test(spec)) {
-    return "HEALER";
-  }
-  return specName ? "DPS" : null;
-}
-
-async function getBlizzardToken() {
-  const clientId = process.env.BLIZZARD_CLIENT_ID;
-  const clientSecret = process.env.BLIZZARD_CLIENT_SECRET;
-
-  if (!clientId || !clientSecret) {
-    throw new Error(
-      "Configure BLIZZARD_CLIENT_ID e BLIZZARD_CLIENT_SECRET para consultar personagens."
-    );
-  }
-
-  const response = await fetch("https://oauth.battle.net/token", {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: "grant_type=client_credentials",
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    throw new Error(`Falha ao autenticar na Blizzard (HTTP ${response.status}).`);
-  }
-
-  const data = (await response.json()) as { access_token?: string };
-  if (!data.access_token) {
-    throw new Error("A Blizzard não retornou um token de acesso.");
-  }
-
-  return data.access_token;
 }
 
 async function getOptionalJson<T>(
