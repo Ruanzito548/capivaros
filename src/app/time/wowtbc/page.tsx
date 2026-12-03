@@ -467,53 +467,38 @@ export default function WowTbcPage() {
               className="w-full rounded-xl border border-stone-800 bg-stone-950/90 py-2 pl-9 pr-4 text-sm text-white placeholder-stone-500 outline-none focus:border-amber-500/60"
             />
           </label>
-          <p className="text-xs text-stone-400">{filteredMembers.length} na lista</p>
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <select
+              value={selectedClass}
+              onChange={(event) => setSelectedClass(event.target.value)}
+              aria-label="Filtrar por classe"
+              className="rounded-xl border border-stone-800 bg-stone-950/90 px-3 py-2 text-sm text-white outline-none focus:border-amber-500/60"
+            >
+              <option value="all">Todas as classes ({roster?.members.length ?? 0})</option>
+              {classCounts.map(([classId, count]) => (
+                <option key={classId} value={String(classId)}>
+                  {CLASS_INFO[classId]?.name || "Outra"} ({count})
+                </option>
+              ))}
+            </select>
+            <select
+              value={selectedProfession}
+              onChange={(event) => setSelectedProfession(event.target.value)}
+              aria-label="Filtrar por profissão"
+              className="rounded-xl border border-stone-800 bg-stone-950/90 px-3 py-2 text-sm text-white outline-none focus:border-amber-500/60"
+            >
+              <option value="all">Todas as profissões</option>
+              {professionCounts.map(([name, count]) => (
+                <option key={name} value={name}>
+                  {name} ({count})
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-stone-400">{filteredMembers.length} na lista</p>
+          </div>
         </section>
 
-        <section className="mb-8 flex flex-wrap gap-2">
-          <ClassFilter
-            active={selectedClass === "all"}
-            label="Todas"
-            count={roster?.members.length ?? 0}
-            onClick={() => setSelectedClass("all")}
-          />
-          {classCounts.map(([classId, count]) => {
-            const info = CLASS_INFO[classId];
-            return (
-              <ClassFilter
-                key={classId}
-                active={selectedClass === String(classId)}
-                label={info?.name || "Outra"}
-                icon={info?.icon}
-                color={info?.color}
-                count={count}
-                onClick={() => setSelectedClass(String(classId))}
-              />
-            );
-          })}
-        </section>
-
-        {professionCounts.length > 0 && (
-          <section className="mb-8 -mt-4 flex flex-wrap gap-2">
-            <ClassFilter
-              active={selectedProfession === "all"}
-              label="Todas profissões"
-              icon="🛠"
-              count={roster?.members.length ?? 0}
-              onClick={() => setSelectedProfession("all")}
-            />
-            {professionCounts.map(([name, count]) => (
-              <ClassFilter
-                key={name}
-                active={selectedProfession === name}
-                label={name}
-                icon="🛠"
-                count={count}
-                onClick={() => setSelectedProfession(name)}
-              />
-            ))}
-          </section>
-        )}
+        <div className="mb-4" />
 
         <div className="mb-6 text-center">
           <h2 className="text-xs font-bold uppercase tracking-[0.25em] text-stone-400">
@@ -528,7 +513,7 @@ export default function WowTbcPage() {
               : "Nenhum personagem foi encontrado na guilda."}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {filteredMembers.map((member) => {
               const info = CLASS_INFO[member.classId || 0];
               const position =
@@ -694,40 +679,6 @@ function SummaryPanel({
       </p>
       {children}
     </div>
-  );
-}
-
-function ClassFilter({
-  active,
-  label,
-  count,
-  icon,
-  color,
-  onClick,
-}: {
-  active: boolean;
-  label: string;
-  count: number;
-  icon?: string;
-  color?: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-        active
-          ? "border-amber-400 bg-amber-500/20 text-amber-300"
-          : "border-stone-800 bg-stone-900/80 text-stone-300 hover:border-stone-600"
-      }`}
-    >
-      {icon && <span>{icon}</span>}
-      <span style={color ? { color } : undefined}>{label}</span>
-      <span className="rounded bg-black/50 px-1.5 text-[10px] text-stone-400">
-        {count}
-      </span>
-    </button>
   );
 }
 
