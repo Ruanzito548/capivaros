@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 interface GuildMember {
   name: string;
@@ -42,6 +43,7 @@ interface CharacterEquipment {
   quality: string;
   level: number | null;
   icon: string | null;
+  attributes: string[];
 }
 
 interface CharacterTalent {
@@ -710,6 +712,141 @@ function professionIcon(name: string) {
   return icons.find(([term]) => key.includes(term))?.[1] ?? "🛠";
 }
 
+function EquipmentItem({
+  item,
+  label,
+  open,
+  onOpen,
+  onClose,
+}: {
+  item: CharacterEquipment;
+  label: string;
+  open: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+}) {
+  const [position, setPosition] = useState({ left: 8, top: 8 });
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const tooltipId = useId();
+  const qualityStyle = QUALITY_STYLES[item.quality] || QUALITY_STYLES.COMMON;
+
+  useLayoutEffect(() => {
+    if (!open) return;
+
+    const positionTooltip = () => {
+      const trigger = triggerRef.current;
+      const tooltip = tooltipRef.current;
+      if (!trigger || !tooltip) return;
+
+      const bounds = trigger.getBoundingClientRect();
+      const width = tooltip.offsetWidth;
+      const height = tooltip.offsetHeight;
+      setPosition({
+        left: Math.max(8, Math.min(bounds.left, window.innerWidth - width - 8)),
+        top: Math.max(8, Math.min(bounds.bottom + 8, window.innerHeight - height - 8)),
+      });
+    };
+
+    positionTooltip();
+    window.addEventListener("resize", positionTooltip);
+    const closeOnScroll = (event: Event) => {
+      if (event.target instanceof Node && tooltipRef.current?.contains(event.target)) return;
+      onClose();
+    };
+    window.addEventListener("scroll", closeOnScroll, true);
+    return () => {
+      window.removeEventListener("resize", positionTooltip);
+      window.removeEventListener("scroll", closeOnScroll, true);
+    };
+  }, [open, onClose]);
+
+  return (
+    <div className="flex items-center rounded-lg border border-stone-800 bg-stone-900/90 transition hover:border-amber-500/60">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-describedby={open ? tooltipId : undefined}
+        onMouseEnter={onOpen}
+        onMouseLeave={(event) => {
+          if (
+            document.activeElement !== event.currentTarget &&
+            !(event.relatedTarget instanceof Node && tooltipRef.current?.contains(event.relatedTarget))
+          ) onClose();
+        }}
+        onFocus={onOpen}
+        onBlur={onClose}
+        onClick={onOpen}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.stopPropagation();
+            onClose();
+          }
+        }}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+      >
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded border bg-black ${qualityStyle}`}>
+          {item.icon ? (
+            <img src={item.icon} alt="" className="h-full w-full object-cover" />
+          ) : (
+            "⚔"
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate text-[11px] font-semibold ${qualityStyle.split(" ").pop()}`}>
+            {item.name}
+          </span>
+          <span className="block truncate text-[10px] text-stone-400">
+            {item.slotName || label}
+            {item.level ? ` · iLvl ${item.level}` : ""}
+          </span>
+        </span>
+      </button>
+      {item.itemId && (
+        <a
+          href={`https://www.wowhead.com/forever/pt/item=${item.itemId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Ver ${item.name} no Wowhead`}
+          className="px-2 py-2 text-xs text-stone-400 hover:text-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+        >
+          ↗
+        </a>
+      )}
+      {open && createPortal(
+        <div
+          ref={tooltipRef}
+          id={tooltipId}
+          role="tooltip"
+          style={{ left: position.left, top: position.top }}
+          onMouseLeave={(event) => {
+            if (
+              document.activeElement !== triggerRef.current &&
+              !(event.relatedTarget instanceof Node && triggerRef.current?.contains(event.relatedTarget))
+            ) onClose();
+          }}
+          className="fixed z-[60] max-h-[calc(100vh-1rem)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-amber-700/70 bg-[#100e11] p-3 text-xs text-stone-200 shadow-xl"
+        >
+          <p className={`font-bold ${qualityStyle.split(" ").pop()}`}>{item.name}</p>
+          <p className="mt-1 text-stone-400">
+            {item.slotName || label}{item.level ? ` · iLvl ${item.level}` : ""}
+          </p>
+          {item.attributes?.length ? (
+            <ul className="mt-2 space-y-1 whitespace-pre-line">
+              {item.attributes.map((attribute, index) => (
+                <li key={`${index}-${attribute}`}>{attribute}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-stone-400">Atributos não informados pela Blizzard.</p>
+          )}
+        </div>,
+        document.body
+      )}
+    </div>
+  );
+}
+
 
 function CharacterModal({
   member,
@@ -732,6 +869,7 @@ function CharacterModal({
   onRetry: () => void;
   onClose: () => void;
 }) {
+  const [activeEquipmentSlot, setActiveEquipmentSlot] = useState<string | null>(null);
   const classInfo = CLASS_INFO[member.classId || 0];
   const armorySlug = member.name
     .normalize("NFC")
@@ -858,48 +996,15 @@ function CharacterModal({
                     );
                   }
 
-                  const qualityStyle =
-                    QUALITY_STYLES[item.quality] || QUALITY_STYLES.COMMON;
-                  const itemContent = (
-                    <>
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded border bg-black ${qualityStyle}`}
-                      >
-                        {item.icon ? (
-                          <img src={item.icon} alt="" className="h-full w-full object-cover" />
-                        ) : (
-                          "⚔"
-                        )}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className={`block truncate text-[11px] font-semibold ${qualityStyle.split(" ").pop()}`}>
-                          {item.name}
-                        </span>
-                        <span className="block truncate text-[10px] text-stone-400">
-                          {item.slotName || label}
-                          {item.level ? ` · iLvl ${item.level}` : ""}
-                        </span>
-                      </span>
-                    </>
-                  );
-
-                  return item.itemId ? (
-                    <a
+                  return (
+                    <EquipmentItem
                       key={slot}
-                      href={`https://www.wowhead.com/forever/pt/item=${item.itemId}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group flex items-center gap-2 rounded-lg border border-stone-800 bg-stone-900/90 p-1.5 transition hover:border-amber-500/60"
-                    >
-                      {itemContent}
-                    </a>
-                  ) : (
-                    <div
-                      key={slot}
-                      className="flex items-center gap-2 rounded-lg border border-stone-800 bg-stone-900/90 p-1.5"
-                    >
-                      {itemContent}
-                    </div>
+                      item={item}
+                      label={label}
+                      open={activeEquipmentSlot === slot}
+                      onOpen={() => setActiveEquipmentSlot(slot)}
+                      onClose={() => setActiveEquipmentSlot((active) => active === slot ? null : active)}
+                    />
                   );
                 })}
               </div>

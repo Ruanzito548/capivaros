@@ -33,6 +33,19 @@ interface BlizzardEquipmentItem {
   name?: string;
   quality?: { type?: string };
   level?: { value?: number } | number;
+  armor?: { value?: number; display?: { display_string?: string } };
+  stats?: Array<{
+    value?: number;
+    type?: { name?: string };
+    display?: { display_string?: string };
+  }>;
+  weapon?: {
+    damage?: { display_string?: string };
+    attack_speed?: { display_string?: string };
+    dps?: { display_string?: string };
+  };
+  enchantments?: Array<{ display_string?: string }>;
+  spells?: Array<{ description?: string }>;
   media?: {
     assets?: Array<{ key?: string; value?: string }>;
     key?: { href?: string };
@@ -192,6 +205,21 @@ async function loadCharacter(name: string, region: string) {
               ? item.level
               : item.level?.value ?? null,
           icon,
+          attributes: [
+            item.weapon?.damage?.display_string,
+            item.weapon?.attack_speed?.display_string,
+            item.weapon?.dps?.display_string,
+            item.armor?.display?.display_string ??
+              (item.armor?.value != null ? `${item.armor.value} Armadura` : undefined),
+            ...(item.stats ?? []).map((stat) =>
+              stat.display?.display_string ??
+              (stat.value != null && stat.type?.name
+                ? `${stat.value >= 0 ? "+" : ""}${stat.value} ${stat.type.name}`
+                : undefined)
+            ),
+            ...(item.enchantments ?? []).map((enchantment) => enchantment.display_string),
+            ...(item.spells ?? []).map((spell) => spell.description),
+          ].filter((line): line is string => typeof line === "string" && line.trim().length > 0),
         };
       })
     );
@@ -278,7 +306,7 @@ async function loadCharacter(name: string, region: string) {
     return data;
 }
 
-const getCachedCharacter = unstable_cache(loadCharacter, ["wow-character-v1"], {
+const getCachedCharacter = unstable_cache(loadCharacter, ["wow-character-v2"], {
   revalidate: 60 * 60,
   tags: ["wow-character"],
 });

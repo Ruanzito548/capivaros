@@ -11,6 +11,8 @@ A página `/time/wowtbc` carrega os personagens diretamente do roster da guilda 
 
 O roster e os detalhes dos personagens ficam no cache de dados do Next.js por uma hora. Após esse período, o próximo acesso inicia a atualização; não há atualização agendada sem acessos. Use `/api/roster?refresh=1` para atualizar o roster imediatamente e invalidar os detalhes em cache. Os cartões permitem abrir o perfil do personagem; `/api/character?name=...` carrega imagem, equipamentos, talentos e atributos sob demanda. Respostas incompletas por falhas da Blizzard não ficam no cache de uma hora; o roster incompleto é mantido em memória por até 20 segundos antes de tentar novamente. A persistência e o compartilhamento do cache dependem da infraestrutura de hospedagem.
 
+No perfil, passe o mouse sobre um equipamento (ou selecione-o no celular ou com o teclado) para ver os atributos fornecidos pela Blizzard. A seta ao lado abre o item no Wowhead.
+
 ## Getting Started
 
 First, run the development server:
