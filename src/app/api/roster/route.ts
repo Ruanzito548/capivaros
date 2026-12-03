@@ -87,19 +87,36 @@ function finiteNumber(value: unknown): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Repete em 429/5xx/erro de rede; 404 (sem dados) retorna null sem repetir.
 async function getOptionalBlizzardJson<T>(
   url: string,
-  token: string
+  token: string,
+  stats?: { failed: number }
 ): Promise<T | null> {
-  try {
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
-    return response.ok ? ((await response.json()) as T) : null;
-  } catch {
-    return null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const response = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (response.ok) return (await response.json()) as T;
+      if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+        return null;
+      }
+      const retryAfter = Number(response.headers.get("retry-after"));
+      await sleep(
+        Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(retryAfter * 1000, 3000)
+          : 400 * 2 ** attempt
+      );
+    } catch {
+      await sleep(400 * 2 ** attempt);
+    }
   }
+  if (stats) stats.failed++;
+  return null;
 }
 
 // Busca render, talentos e item level para que os cards já cheguem completos.
@@ -107,7 +124,8 @@ async function enrichMember(
   member: RosterMember,
   region: string,
   namespace: string,
-  token: string
+  token: string,
+  stats: { failed: number }
 ): Promise<RosterMember> {
   if (!member.found) return member;
 
@@ -118,7 +136,7 @@ async function enrichMember(
       last_login_timestamp?: number;
       equipped_item_level?: number;
       average_item_level?: number;
-    }>(`${base}?${query}`, token),
+    }>(`${base}?${query}`, token, stats),
     getOptionalBlizzardJson<{
       specialization_groups?: Array<{
         is_active?: boolean;
@@ -128,10 +146,11 @@ async function enrichMember(
           spent_points?: number;
         }>;
       }>;
-    }>(`${base}/specializations?${query}`, token),
+    }>(`${base}/specializations?${query}`, token, stats),
     getOptionalBlizzardJson<{ assets?: Array<{ key?: string; value?: string }> }>(
       `${base}/character-media?${query}`,
-      token
+      token,
+      stats
     ),
     getOptionalBlizzardJson<{
       primaries?: Array<{
@@ -139,7 +158,7 @@ async function enrichMember(
         skill_points?: number;
         tiers?: Array<{ skill_points?: number }>;
       }>;
-    }>(`${base}/professions?${query}`, token),
+    }>(`${base}/professions?${query}`, token, stats),
   ]);
 
   const professions = (professionData?.primaries || [])
@@ -258,8 +277,9 @@ export async function GET(request: Request) {
       } satisfies RosterMember;
     });
 
-    const members = await mapWithConcurrency(baseMembers, 8, (member) =>
-      enrichMember(member, region, namespace, token)
+    const stats = { failed: 0 };
+    const members = await mapWithConcurrency(baseMembers, 5, (member) =>
+      enrichMember(member, region, namespace, token, stats)
     );
 
     members.sort(
@@ -283,7 +303,11 @@ export async function GET(request: Request) {
       members,
     };
 
-    memoryCache = { timestamp: Date.now(), payload };
+    // Resultado incompleto expira logo, para a próxima visita tentar de novo.
+    memoryCache = {
+      timestamp: stats.failed ? Date.now() - CACHE_TTL_MS + 20_000 : Date.now(),
+      payload,
+    };
     return NextResponse.json(payload);
   } catch (error: unknown) {
     const message =
