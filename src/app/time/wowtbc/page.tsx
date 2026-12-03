@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { matchTalentTrees } from "@/lib/talent-tree";
+import type { itemTooltipDetails } from "@/lib/item-attributes";
 
 interface GuildMember {
   name: string;
@@ -46,6 +47,7 @@ interface CharacterEquipment {
   icon: string | null;
   attributes: string[];
   attributeColors?: (string | null)[];
+  tooltipDetails?: ReturnType<typeof itemTooltipDetails>;
 }
 
 interface CharacterTalent {
@@ -735,7 +737,20 @@ function WowTooltip({
   const [position, setPosition] = useState({ left: 8, top: 8 });
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tooltipId = useId();
+  const cancelClose = () => {
+    if (closeTimer.current !== null) clearTimeout(closeTimer.current);
+    closeTimer.current = null;
+  };
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer.current = setTimeout(onClose, 200);
+  };
+  useEffect(() => () => {
+    if (closeTimer.current !== null) clearTimeout(closeTimer.current);
+  }, []);
+
   useLayoutEffect(() => {
     if (!open) return;
 
@@ -794,16 +809,25 @@ function WowTooltip({
       {children({
         ref: triggerRef,
         "aria-describedby": open ? tooltipId : undefined,
-        onMouseEnter: onOpen,
+        onMouseEnter: () => {
+          cancelClose();
+          onOpen();
+        },
         onMouseLeave: (event) => {
           if (
             document.activeElement !== event.currentTarget &&
             !(event.relatedTarget instanceof Node && tooltipRef.current?.contains(event.relatedTarget))
-          ) onClose();
+          ) scheduleClose();
         },
-        onFocus: onOpen,
+        onFocus: () => {
+          cancelClose();
+          onOpen();
+        },
         onBlur: onClose,
-        onClick: onOpen,
+        onClick: () => {
+          cancelClose();
+          onOpen();
+        },
       })}
       {open && createPortal(
         <div
@@ -811,11 +835,12 @@ function WowTooltip({
           id={tooltipId}
           role="tooltip"
           style={{ left: position.left, top: position.top }}
+          onMouseEnter={cancelClose}
           onMouseLeave={(event) => {
             if (
               document.activeElement !== triggerRef.current &&
               !(event.relatedTarget instanceof Node && triggerRef.current?.contains(event.relatedTarget))
-            ) onClose();
+            ) scheduleClose();
           }}
           className="fixed z-[60] max-h-[calc(100vh-1rem)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border border-[#777] bg-[#0b0b13]/95 p-3 font-[Arial,sans-serif] text-[13px] leading-[1.45] text-white shadow-[0_0_0_1px_#000,0_4px_18px_#000]"
         >
@@ -841,6 +866,7 @@ function EquipmentItem({
   onClose: () => void;
 }) {
   const qualityStyle = QUALITY_STYLES[item.quality] || QUALITY_STYLES.COMMON;
+  const details = item.tooltipDetails;
 
   return (
     <div className="flex items-center rounded-lg border border-stone-800 bg-stone-900/90 transition hover:border-amber-500/60">
@@ -850,12 +876,22 @@ function EquipmentItem({
         onClose={onClose}
         content={
           <>
-            <p className={`font-bold ${qualityStyle.split(" ").pop()}`}>{item.name}</p>
-            <p className="mt-1 text-stone-300">
-              {item.slotName || label}{item.level ? ` · iLvl ${item.level}` : ""}
-            </p>
+            <p className={qualityStyle.split(" ").pop()}>{item.name}</p>
+            {details?.appearance && (
+              <div className="whitespace-pre-line text-[#c77dff]">
+                <p>{details.appearance.label}</p>
+                {details.appearance.names.map((name, index) => <p key={`${name}-${index}`}>{name}</p>)}
+              </div>
+            )}
+            {details?.binding && <p>{details.binding}</p>}
+            {details?.uniqueEquipped && <p>{details.uniqueEquipped}</p>}
+            {details?.limitCategory && details.limitCategory !== details.uniqueEquipped && <p>{details.limitCategory}</p>}
+            <div className="flex justify-between gap-4">
+              <span>{details?.inventoryType || item.slotName || label}</span>
+              {details?.subclass && <span className="text-right">{details.subclass}</span>}
+            </div>
             {item.attributes?.length ? (
-              <ul className="mt-2 whitespace-pre-line">
+              <ul className="whitespace-pre-line">
                 {item.attributes.map((attribute, index) => (
                   <li key={`${index}-${attribute}`} style={{ color: item.attributeColors?.[index] ?? undefined }}>
                     {attribute}
@@ -864,6 +900,56 @@ function EquipmentItem({
               </ul>
             ) : (
               <p className="mt-2 text-stone-400">Atributos não informados pela Blizzard.</p>
+            )}
+            {details?.description && <p className="mt-2 whitespace-pre-line text-[#ffd100]">{details.description}</p>}
+            {details?.set && (
+              <div className="mt-3 whitespace-pre-line">
+                {details.set.name && <p className="text-[#ffd100]">{details.set.name}</p>}
+                {details.set.items.length > 0 && (
+                  <ul className="pl-2">
+                    {details.set.items.map((setItem, index) => (
+                      <li
+                        key={`${setItem.name}-${index}`}
+                        className={setItem.equipped === true ? "text-[#ffd100]" : setItem.equipped === false ? "text-[#777]" : "text-stone-200"}
+                      >
+                        {setItem.name}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {details.set.effects.length > 0 && (
+                  <ul className="mt-2">
+                    {details.set.effects.map((effect, index) => (
+                      <li
+                        key={`${effect.text}-${index}`}
+                        className={effect.active === true ? "text-[#1eff00]" : effect.active === false ? "text-[#777]" : "text-stone-200"}
+                      >
+                        {effect.text}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            {(details?.durability || details?.requirements.length || details?.sellPrice) && (
+              <div className="mt-3 whitespace-pre-line">
+                {details.durability && <p>{details.durability}</p>}
+                {details.requirements.map((requirement, index) => <p key={`${requirement}-${index}`}>{requirement}</p>)}
+                {details.sellPrice && (
+                  <p>
+                    {details.sellPrice.header}{" "}
+                    {([
+                      ["gold", "ouro", "#ffd700"],
+                      ["silver", "prata", "#c7c7cf"],
+                      ["copper", "cobre", "#c87533"],
+                    ] as const).map(([field, label, color]) => details.sellPrice?.[field] ? (
+                      <span key={field} className="mr-1 whitespace-nowrap">
+                        {details.sellPrice[field]} <span aria-label={label} style={{ color }}>●</span>
+                      </span>
+                    ) : null)}
+                  </p>
+                )}
+              </div>
             )}
           </>
         }

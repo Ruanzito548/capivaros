@@ -4,7 +4,30 @@ interface BlizzardColor {
   b: number;
 }
 
+export interface BlizzardItemSet {
+  display_string?: string;
+  item_set?: { id?: number; name?: string | null };
+  items?: Array<{ is_equipped?: boolean; item?: { id?: number; name?: string | null } }>;
+  effects?: Array<{ display_string?: string; is_active?: boolean }>;
+}
+
 export interface BlizzardItemAttributes {
+  binding?: { name?: string | null };
+  inventory_type?: { name?: string | null };
+  item_subclass?: { name?: string | null };
+  is_subclass_hidden?: boolean;
+  unique_equipped?: string;
+  limit_category?: string;
+  description?: string;
+  transmog?: { display_string?: string; item?: { name?: string | null }; second_item?: { name?: string | null } };
+  durability?: { display_string?: string };
+  requirements?: {
+    level?: { display_string?: string };
+    playable_classes?: { display_string?: string };
+    skill?: { display_string?: string };
+  };
+  sell_price?: { display_strings?: { header?: string; gold?: string; silver?: string; copper?: string } };
+  set?: BlizzardItemSet;
   armor?: { value?: number; display?: { display_string?: string } };
   stats?: Array<{
     value?: number;
@@ -19,6 +42,7 @@ export interface BlizzardItemAttributes {
   };
   enchantments?: Array<{ display_string?: string | null }>;
   spells?: Array<{ description?: string; display_color?: BlizzardColor }>;
+  sockets?: Array<{ display_string?: string; display_color?: BlizzardColor }>;
 }
 
 function displayColor(color: BlizzardColor | undefined): string | null {
@@ -49,6 +73,10 @@ export function itemAttributes(item: BlizzardItemAttributes) {
       text: enchantment.display_string,
       color: "#1eff00",
     })),
+    ...(item.sockets ?? []).map((socket) => ({
+      text: socket.display_string,
+      color: displayColor(socket.display_color),
+    })),
     ...(item.spells ?? []).map((spell) => ({
       text: spell.description,
       color: displayColor(spell.display_color) ?? "#1eff00",
@@ -61,5 +89,42 @@ export function itemAttributes(item: BlizzardItemAttributes) {
   return {
     attributes: visible.map((line) => line.text),
     attributeColors: visible.map((line) => line.color),
+  };
+}
+
+export function itemTooltipDetails(item: BlizzardItemAttributes, equippedSet?: BlizzardItemSet) {
+  const set = equippedSet ?? item.set;
+  const appearance = item.transmog?.display_string;
+  return {
+    appearance: appearance ? {
+      label: appearance,
+      names: [item.transmog?.item?.name, item.transmog?.second_item?.name].filter(
+        (name): name is string => !!name && !appearance.includes(name)
+      ),
+    } : null,
+    binding: item.binding?.name ?? null,
+    inventoryType: item.inventory_type?.name ?? null,
+    subclass: item.is_subclass_hidden ? null : item.item_subclass?.name ?? null,
+    uniqueEquipped: item.unique_equipped ?? null,
+    limitCategory: item.limit_category ?? null,
+    description: item.description ?? null,
+    set: set ? {
+      name: set.display_string || set.item_set?.name || null,
+      items: (set.items ?? []).flatMap((entry) => entry.item?.name ? [{
+        name: entry.item.name,
+        equipped: entry.is_equipped ?? null,
+      }] : []),
+      effects: (set.effects ?? []).flatMap((effect) => effect.display_string ? [{
+        text: effect.display_string,
+        active: effect.is_active ?? null,
+      }] : []),
+    } : null,
+    durability: item.durability?.display_string ?? null,
+    requirements: [
+      item.requirements?.level?.display_string,
+      item.requirements?.playable_classes?.display_string,
+      item.requirements?.skill?.display_string,
+    ].filter((line): line is string => !!line),
+    sellPrice: item.sell_price?.display_strings ?? null,
   };
 }

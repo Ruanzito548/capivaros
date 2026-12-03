@@ -3,7 +3,12 @@ import { unstable_cache } from "next/cache";
 import { characterSlug, getBlizzardToken, inferRole } from "@/lib/blizzard";
 import { getTalentLayouts } from "@/lib/blizzard-talents";
 import { matchTalentTrees } from "@/lib/talent-tree";
-import { itemAttributes, type BlizzardItemAttributes } from "@/lib/item-attributes";
+import {
+  itemAttributes,
+  itemTooltipDetails,
+  type BlizzardItemAttributes,
+  type BlizzardItemSet,
+} from "@/lib/item-attributes";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -143,7 +148,7 @@ async function loadCharacter(name: string, region: string) {
     const warnings: string[] = [];
     const [equipmentData, specializationData, statsData, mediaData] =
       await Promise.all([
-        getOptionalJson<{ equipped_items?: BlizzardEquipmentItem[] }>(
+        getOptionalJson<{ equipped_items?: BlizzardEquipmentItem[]; equipped_item_sets?: BlizzardItemSet[] }>(
           `${base}/equipment?${query}`,
           token,
           "Equipamentos",
@@ -173,6 +178,12 @@ async function loadCharacter(name: string, region: string) {
 
     const equipment = await Promise.all(
       (equipmentData?.equipped_items || []).map(async (item) => {
+        const setId = item.set?.item_set?.id;
+        const equippedSet = equipmentData?.equipped_item_sets?.find((set) =>
+          setId != null
+            ? set.item_set?.id === setId
+            : item.item?.id != null && set.items?.some((entry) => entry.item?.id === item.item?.id)
+        );
         let icon =
           item.media?.assets?.find((asset) => asset.key === "icon")?.value || null;
         const mediaHref = item.media?.key?.href;
@@ -198,6 +209,7 @@ async function loadCharacter(name: string, region: string) {
               : item.level?.value ?? null,
           icon,
           ...itemAttributes(item),
+          tooltipDetails: itemTooltipDetails(item, equippedSet),
         };
       })
     );
@@ -310,7 +322,7 @@ async function loadCharacter(name: string, region: string) {
     return data;
 }
 
-const getCachedCharacter = unstable_cache(loadCharacter, ["wow-character-v4"], {
+const getCachedCharacter = unstable_cache(loadCharacter, ["wow-character-v5"], {
   revalidate: 60 * 60,
   tags: ["wow-character"],
 });
