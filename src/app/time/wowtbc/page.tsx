@@ -1,198 +1,129 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { getRoleLabel, isFounder, isOfficerTBC } from "@/lib/permissions";
-import { Trophy } from "@/lib/trophies";
-import TrophyIcon from "@/components/trophy-icon";
+import { useEffect, useState } from "react";
 
-interface Member {
-  id: string;
-  username: string;
-  role?: string;
-  photoURL?: string;
-  trophies?: Trophy[];
+interface GuildMember {
+  name: string;
+  slug: string | null;
+  level: number | null;
+  className: string | null;
+  raceName: string | null;
+  rank: number;
 }
 
-const ADMIN_ROLES = new Set(["admin", "fundador", "officer", "officer tbc"]);
+interface GuildRoster {
+  guild: string;
+  faction: string | null;
+  total: number;
+  members: GuildMember[];
+}
 
 export default function WowTbcPage() {
-  const [members, setMembers] = useState<Member[]>([]);
+  const [roster, setRoster] = useState<GuildRoster | null>(null);
   const [loading, setLoading] = useState(true);
-  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchMembers = async () => {
+    const fetchRoster = async () => {
       try {
-        const res = await fetch("/api/members?game=wowtbc");
-        const users = (await res.json()) as Member[];
-        setMembers(Array.isArray(users) ? users : []);
-      } catch {
-        setMembers([]);
+        const response = await fetch("/api/roster");
+        const data = (await response.json()) as GuildRoster & { error?: string };
+
+        if (!response.ok) {
+          throw new Error(data.error || "Não foi possível carregar a guilda.");
+        }
+
+        if (!Array.isArray(data.members)) {
+          throw new Error("A API da guilda retornou uma lista inválida.");
+        }
+
+        setRoster(data);
+      } catch (fetchError: unknown) {
+        setError(
+          fetchError instanceof Error
+            ? fetchError.message
+            : "Não foi possível carregar a guilda."
+        );
       } finally {
         setLoading(false);
       }
     };
 
-    fetchMembers();
+    fetchRoster();
   }, []);
-
-  const [admins, guildMembers] = useMemo(() => {
-    const adminList: Member[] = [];
-    const memberList: Member[] = [];
-
-    for (const member of members) {
-      if (typeof member.username !== "string" || member.username.trim() === "") {
-        continue;
-      }
-
-      const normalizedRole = (member.role ?? "").toLowerCase();
-
-      if (ADMIN_ROLES.has(normalizedRole)) {
-        adminList.push(member);
-      } else {
-        memberList.push(member);
-      }
-    }
-
-    return [adminList, memberList];
-  }, [members]);
 
   if (loading) {
     return (
       <div className="min-h-screen bg-transparent text-red-500 flex items-center justify-center">
-        Carregando membros...
+        Carregando membros da guilda...
       </div>
     );
   }
 
+  if (error) {
+    return (
+      <div className="min-h-screen bg-transparent text-white flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <h1 className="text-3xl font-bold text-red-500">
+          Não foi possível carregar a guilda
+        </h1>
+        <p className="max-w-2xl text-gray-300">{error}</p>
+        <p className="text-sm text-gray-500">
+          Confira as credenciais da API da Blizzard nas variáveis de ambiente.
+        </p>
+      </div>
+    );
+  }
+
+  const members = roster?.members ?? [];
+
   return (
     <div className="min-h-screen bg-transparent text-white py-20 px-6">
       <h1 className="text-5xl font-bold text-center text-red-500 mb-16 drop-shadow-[0_0_15px_rgba(255,0,0,0.8)]">
-        WoW Forever
+        {roster?.guild || "WoW Forever"}
       </h1>
 
-      {admins.length > 0 && (
-        <section className="mb-20">
-          <h2 className="text-3xl font-bold text-center text-red-400 mb-10">
-            Admins
+      <section>
+        <div className="mb-10 text-center">
+          <h2 className="text-3xl font-bold text-red-400">
+            Membros da Guilda
           </h2>
+          <p className="mt-2 text-gray-400">
+            {roster?.total ?? members.length} personagens
+            {roster?.faction ? ` · ${roster.faction}` : ""}
+          </p>
+        </div>
 
+        {members.length === 0 ? (
+          <p className="text-center text-gray-400">
+            Nenhum personagem foi encontrado na guilda.
+          </p>
+        ) : (
           <div className="max-w-6xl mx-auto grid md:grid-cols-3 gap-10">
-            {admins.map((member) => (
-              <MemberCard
-                key={member.id}
-                member={member}
-                onClick={() =>
-                  router.push(`/perfil/wow-tbc/${member.username.toLowerCase()}`)
-                }
-              />
+            {members.map((member) => (
+              <article
+                key={member.slug || member.name}
+                className="bg-[#141414] border border-red-900 rounded-2xl p-8 text-center shadow-[0_0_20px_rgba(255,0,0,0.2)]"
+              >
+                <h3 className="text-2xl font-bold text-red-400">
+                  {member.name}
+                </h3>
+                <p className="mt-3 text-gray-300">
+                  {member.className || "Classe desconhecida"}
+                  {member.raceName ? ` · ${member.raceName}` : ""}
+                </p>
+                <div className="mt-5 flex justify-center gap-3 text-sm">
+                  <span className="rounded-full bg-zinc-800 px-4 py-1 text-gray-200">
+                    {member.level === null ? "Nível indisponível" : `Nível ${member.level}`}
+                  </span>
+                  <span className="rounded-full bg-red-950 px-4 py-1 text-red-200">
+                    {member.rank === 0 ? "Líder" : `Rank ${member.rank}`}
+                  </span>
+                </div>
+              </article>
             ))}
           </div>
-        </section>
-      )}
-
-      <section>
-        <h2 className="text-3xl font-bold text-center text-red-400 mb-10">
-          Membros da Guilda
-        </h2>
-
-        <div className="max-w-6xl mx-auto grid md:grid-cols-3 gap-10">
-          {guildMembers.map((member) => (
-            <MemberCard
-              key={member.id}
-              member={member}
-              onClick={() =>
-                router.push(`/perfil/wow-tbc/${member.username.toLowerCase()}`)
-              }
-            />
-          ))}
-        </div>
+        )}
       </section>
-    </div>
-  );
-}
-
-function MemberCard({
-  member,
-  onClick,
-}: {
-  member: Member;
-  onClick: () => void;
-}) {
-  const displayName =
-    typeof member.username === "string" && member.username.trim() !== ""
-      ? member.username
-      : "Usuario";
-  const avatar =
-    member.photoURL && member.photoURL.trim() !== ""
-      ? member.photoURL
-      : "/capilogo.png";
-  const role = (member.role ?? "").toLowerCase();
-  const trophies = Array.isArray(member.trophies) ? member.trophies.slice(0, 3) : [];
-
-  return (
-    <div
-      onClick={onClick}
-      className="cursor-pointer bg-[#141414] border border-red-900 rounded-2xl p-8 text-center flex flex-col items-center hover:bg-red-900/40 transition shadow-[0_0_20px_rgba(255,0,0,0.2)] hover:shadow-[0_0_35px_rgba(255,0,0,0.6)]"
-    >
-      <div className="mb-4 w-[90px] h-[90px] rounded-full overflow-hidden border-2 border-red-600 shadow-[0_0_15px_rgba(255,0,0,0.6)] bg-zinc-800">
-        <img
-          src={avatar}
-          alt={displayName}
-          className="w-full h-full object-cover"
-        />
-      </div>
-
-      <h2 className="text-2xl font-bold text-red-400 mb-3">
-        {displayName}
-      </h2>
-
-      <span
-        className={`inline-block px-4 py-1 rounded-full text-sm font-semibold ${
-          isFounder(member.role ?? "")
-            ? "bg-red-600"
-            : isOfficerTBC(member.role ?? "")
-            ? "bg-yellow-500 text-black"
-            : role === "admin"
-            ? "bg-red-800"
-            : "bg-zinc-700"
-        }`}
-      >
-        {getRoleLabel(member.role ?? "member")}
-      </span>
-
-      {trophies.length > 0 && (
-        <div
-          className="mt-5 flex flex-wrap justify-center gap-3"
-          onClick={(event) => event.stopPropagation()}
-        >
-          {trophies.map((trophy, index) => (
-            <div
-              key={`${trophy.name}-${index}`}
-              className="group relative"
-            >
-              <div className="flex h-12 w-12 items-center justify-center rounded-full border border-red-700/70 bg-black/40 p-2 shadow-[0_0_12px_rgba(255,0,0,0.18)]">
-                <TrophyIcon
-                  icon={trophy.icon}
-                  alt={trophy.name}
-                  className="h-8 w-8"
-                />
-              </div>
-
-              <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-3 hidden w-52 -translate-x-1/2 rounded-xl border border-red-900/70 bg-[#0d0d0d] px-3 py-2 text-left shadow-[0_0_24px_rgba(0,0,0,0.45)] group-hover:block">
-                <p className="text-sm font-semibold text-red-300">
-                  {trophy.name}
-                </p>
-
-                <p className="mt-1 text-xs leading-5 text-gray-300">
-                  {trophy.description}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Capivaros Templários · Guilda Horda · WoW Forever</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tooltips oficiais do Wowhead (WoW Forever PT-BR) -->
+  <script>
+    const whTooltips = {
+      colorLinks: true,
+      iconizeLinks: false,
+      renameLinks: false,
+      iconSize: 'medium'
+    };
+  </script>
+  <script src="https://wow.zamimg.com/js/tooltips.js"></script>
+
+  <style>
+    body {
+      background-color: #0b090a;
+      background-image:
+        radial-gradient(ellipse at 50% -10%, rgba(153, 27, 27, 0.38) 0%, rgba(11, 9, 10, 0) 60%),
+        linear-gradient(180deg, #160b0c 0%, #0b090a 35%);
+      color: #f3ede8;
+      font-family: 'Inter', sans-serif;
+    }
+    .font-wow { font-family: 'Cinzel', serif; }
+    .panel-box {
+      background: rgba(20, 15, 16, 0.88);
+      border: 1px solid rgba(185, 28, 28, 0.25);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+    .char-card {
+      background: linear-gradient(180deg, rgba(28, 20, 21, 0.95) 0%, rgba(15, 11, 12, 0.98) 100%);
+      border: 1px solid rgba(180, 130, 70, 0.2);
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .char-card:hover {
+      transform: translateY(-4px);
+      border-color: #f59e0b;
+      box-shadow: 0 14px 34px rgba(185, 28, 28, 0.25);
+    }
+    .char-card.rank-1 {
+      border-color: rgba(245, 158, 11, 0.72);
+      box-shadow: 0 0 25px rgba(245, 158, 11, 0.14);
+    }
+    .q-POOR { color: #9d9d9d; border-color: #555555; }
+    .q-COMMON { color: #ffffff; border-color: #777777; }
+    .q-UNCOMMON { color: #1eff00; border-color: #1eff00; }
+    .q-RARE { color: #0070dd; border-color: #0070dd; }
+    .q-EPIC { color: #a335ee; border-color: #a335ee; }
+    .q-LEGENDARY { color: #ff8000; border-color: #ff8000; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Barra Superior -->
+  <header class="border-b border-red-950/60 bg-black/60 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-lg bg-red-950 border border-amber-500/40 flex items-center justify-center text-amber-400 font-wow font-black">⚔</span>
+        <span class="font-wow font-bold text-amber-400 tracking-wide text-sm md:text-base">Capivaros Templários</span>
+      </div>
+
+      <div id="syncStatus" class="text-xs text-stone-400 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+        <span>Aguardando sincronização...</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] px-3 py-1.5 rounded-lg border border-emerald-800/70 bg-emerald-950/30 text-emerald-300">
+          ✓ Roster automático
+        </span>
+        <a href="https://worldofwarcraft.blizzard.com/pt-br/forever/us/armory/guild/capivaros-templ%C3%A1rios" target="_blank" rel="noopener noreferrer"
+           class="text-xs px-3 py-1.5 rounded-lg border border-stone-700 text-stone-300 hover:border-amber-500/50 hover:text-amber-300 transition">
+          Armory ↗
+        </a>
+        <button onclick="loadRoster(true)" id="btnRefresh"
+                class="text-xs px-3.5 py-1.5 rounded-lg bg-red-800/85 hover:bg-red-700 border border-red-600/50 text-white font-semibold transition cursor-pointer">
+          ↻ Atualizar
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Banner Hero -->
+  <section class="pt-9 pb-7 px-4 text-center">
+    <div class="max-w-3xl mx-auto">
+      <p class="text-[11px] uppercase tracking-[0.25em] text-red-400/90 font-semibold mb-1.5">
+        — HORDA · WOW FOREVER · US PVP —
+      </p>
+      <h1 class="font-wow text-3xl md:text-5xl font-black text-amber-400 drop-shadow-[0_4px_20px_rgba(245,158,11,0.2)]">
+        Capivaros Templários
+      </h1>
+      <p class="text-sm text-stone-400 mt-2">
+        Placar oficial do clã, equipamentos, talentos e progresso rumo ao 60.
+      </p>
+    </div>
+  </section>
+
+  <!-- Conteúdo Principal -->
+  <main class="max-w-7xl mx-auto px-4 pb-16 flex-1 w-full">
+
+    <!-- 3 Cards Superiores de Resumo (Igual ao layout de referência) -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div class="panel-box rounded-xl p-5">
+        <p class="text-[11px] uppercase tracking-wider text-stone-400 font-semibold">CLÃ</p>
+        <div class="flex items-baseline gap-2 mt-1">
+          <span id="statActive" class="text-3xl font-extrabold text-white">—</span>
+          <span id="statTotalSub" class="text-sm text-stone-400">de —</span>
+        </div>
+        <p id="statLowLevel" class="text-xs italic text-stone-500 mt-1">—</p>
+      </div>
+
+      <div class="panel-box rounded-xl p-5">
+        <p class="text-[11px] uppercase tracking-wider text-stone-400 font-semibold">COMPOSIÇÃO</p>
+        <div class="flex items-center gap-4 mt-2 text-sm font-bold">
+          <span class="text-blue-400">🛡️ <span id="compTank">0</span> <span class="text-[10px] text-stone-400 font-normal">TANK</span></span>
+          <span class="text-red-400">⚔️ <span id="compDps">0</span> <span class="text-[10px] text-stone-400 font-normal">DPS</span></span>
+          <span class="text-emerald-400">✚ <span id="compHeal">0</span> <span class="text-[10px] text-stone-400 font-normal">HEALER</span></span>
+        </div>
+        <div class="w-full h-2 bg-stone-800 rounded-full overflow-hidden flex mt-3">
+          <div id="barTank" class="bg-blue-500 h-full transition-all" style="width: 0%"></div>
+          <div id="barDps" class="bg-red-500 h-full transition-all" style="width: 0%"></div>
+          <div id="barHeal" class="bg-emerald-500 h-full transition-all" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="panel-box rounded-xl p-5">
+        <p class="text-[11px] uppercase tracking-wider text-stone-400 font-semibold">👑 LÍDER DO PLACAR</p>
+        <p id="leaderName" class="font-wow text-xl font-black text-amber-400 mt-1 truncate">—</p>
+        <p id="leaderInfo" class="text-xs text-stone-400 mt-1">—</p>
+      </div>
+    </section>
+
+    <!-- Barra de Busca -->
+    <section class="flex flex-col sm:flex-row items-center justify-between gap-3 mb-4">
+      <div class="relative w-full sm:w-80">
+        <span class="absolute left-3.5 top-2.5 text-stone-500 text-sm">🔍</span>
+        <input type="text" id="searchInput" oninput="renderRoster()"
+               placeholder="Buscar personagem"
+               class="w-full bg-stone-950/90 border border-stone-800 rounded-xl pl-9 pr-4 py-2 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-amber-500/60" />
+      </div>
+      <div class="text-xs text-stone-400">
+        <span id="visibleCount">0</span> na lista
+      </div>
+    </section>
+
+    <!-- Pílulas de Filtro por Classe -->
+    <section id="classPills" class="flex flex-wrap gap-2 mb-8"></section>
+
+    <div class="text-center mb-6">
+      <h2 class="text-xs uppercase tracking-[0.25em] text-stone-400 font-bold">PLACAR DO CLÃ</h2>
+    </div>
+
+    <!-- Aviso / Loading -->
+    <div id="statusBox" class="text-center py-12 text-stone-400 text-sm">
+      Sincronizando dados com o Armory da Blizzard...
+    </div>
+
+    <!-- Grid de Personagens -->
+    <div id="rosterGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 hidden"></div>
+  </main>
+
+  <footer class="border-t border-red-950/50 py-6 text-center text-xs text-stone-500">
+    Capivaros Templários · Dados sincronizados via API Oficial da Blizzard · Tooltips via Wowhead.
+  </footer>
+
+  <!-- =========================================================
+       MODAL DO PERSONAGEM (Popup interno com Gear, Talentos e Atributos)
+       ========================================================= -->
+  <div id="charModalOverlay" onclick="handleModalBackdropClick(event)"
+       class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-3 md:p-6 overflow-y-auto">
+    <div id="charModalBox"
+         class="relative w-full max-w-6xl bg-[#110e10] border border-amber-500/35 rounded-2xl shadow-2xl overflow-hidden my-auto">
+
+      <!-- Cabeçalho do Modal -->
+      <div class="px-5 py-4 bg-gradient-to-r from-red-950/70 via-[#181214] to-[#141113] border-b border-stone-800 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <div id="modalLevelBadge" class="w-12 h-12 rounded-full bg-stone-950 border-2 border-amber-400 flex flex-col items-center justify-center shrink-0">
+            <span id="modalLevel" class="text-base font-black text-white leading-none">—</span>
+            <span class="text-[8px] uppercase text-stone-400">NÍVEL</span>
+          </div>
+          <div>
+            <p id="modalSubHeader" class="text-xs text-stone-300 flex items-center gap-2">—</p>
+            <h2 id="modalCharName" class="font-wow text-2xl md:text-3xl font-black text-white tracking-wide">—</h2>
+            <div class="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-stone-400">
+              <span class="px-2 py-0.5 rounded bg-black/50 border border-stone-800">ILVL <b id="modalIlvl" class="text-stone-200">—</b></span>
+              <span class="px-2 py-0.5 rounded bg-black/50 border border-stone-800">GEARSCORE <b id="modalGs" class="text-amber-400">—</b></span>
+              <span class="px-2 py-0.5 rounded bg-black/50 border border-stone-800" id="modalSeen">—</span>
+              <a id="modalArmoryLink" href="#" target="_blank" rel="noopener noreferrer"
+                 class="px-2 py-0.5 rounded bg-red-950/70 border border-red-800/60 text-amber-300 hover:bg-red-900/70 transition">
+                Ver no Armory Oficial ↗
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="closeCharModal()"
+                class="w-9 h-9 rounded-full bg-stone-900 border border-stone-700 text-stone-300 hover:text-white hover:border-amber-400 flex items-center justify-center cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <!-- Corpo do Modal -->
+      <div id="modalLoading" class="py-16 text-center text-sm text-stone-400 hidden">
+        Carregando equipamentos, talentos e atributos do personagem...
+      </div>
+
+      <div id="modalContent" class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 max-h-[78vh] overflow-y-auto">
+        <!-- Coluna Esquerda (7 cols): Slots de Equipamentos + Modelo/Render Central -->
+        <div class="lg:col-span-7 grid grid-cols-12 gap-2 items-start">
+          <!-- Slots Esquerda (8 slots) -->
+          <div id="slotsLeft" class="col-span-4 space-y-1.5"></div>
+
+          <!-- Centro (Render + Slots inferiores) -->
+          <div class="col-span-4 flex flex-col justify-between h-full">
+            <div id="modalRenderContainer"
+                 class="h-80 rounded-xl bg-gradient-to-b from-red-950/30 via-stone-950 to-stone-900 border border-stone-800/80 flex flex-col items-center justify-center relative overflow-hidden p-2">
+              <img id="modalRenderImg" src="" alt="" class="max-h-full max-w-full object-contain hidden" />
+              <div id="modalRenderFallback" class="text-center text-stone-500 text-xs px-2">
+                Render 3D indisponível na API para este personagem
+              </div>
+            </div>
+            <!-- Armas (Main Hand, Off Hand, Ranged) -->
+            <div id="slotsBottom" class="grid grid-cols-1 gap-1.5 mt-2"></div>
+          </div>
+
+          <!-- Slots Direita (8 slots) -->
+          <div id="slotsRight" class="col-span-4 space-y-1.5"></div>
+        </div>
+
+        <!-- Coluna Direita (5 cols): Abas Sugestões | Talentos | Atributos -->
+        <div class="lg:col-span-5 bg-stone-950/80 border border-stone-800/90 rounded-xl p-4 flex flex-col">
+          <!-- Navegação de Abas -->
+          <div class="grid grid-cols-3 gap-1 bg-black/60 p-1 rounded-lg border border-stone-800 mb-4">
+            <button onclick="switchModalTab('sugestoes')" id="tabBtn-sugestoes"
+                    class="py-1.5 px-2 rounded-md text-xs font-semibold transition cursor-pointer bg-stone-800 text-amber-300">
+              Sugestões
+            </button>
+            <button onclick="switchModalTab('talentos')" id="tabBtn-talentos"
+                    class="py-1.5 px-2 rounded-md text-xs font-semibold transition cursor-pointer text-stone-400 hover:text-white">
+              Talentos <span id="tabTalentSplit" class="text-[10px] opacity-75"></span>
+            </button>
+            <button onclick="switchModalTab('atributos')" id="tabBtn-atributos"
+                    class="py-1.5 px-2 rounded-md text-xs font-semibold transition cursor-pointer text-stone-400 hover:text-white">
+              Atributos
+            </button>
+          </div>
+
+          <!-- Aba 1: Sugestões / Diagnóstico de Gear -->
+          <div id="tabPanel-sugestoes" class="space-y-3 text-xs overflow-y-auto max-h-[56vh] pr-1"></div>
+
+          <!-- Aba 2: Talentos -->
+          <div id="tabPanel-talentos" class="hidden space-y-3 text-xs overflow-y-auto max-h-[56vh] pr-1"></div>
+
+          <!-- Aba 3: Atributos -->
+          <div id="tabPanel-atributos" class="hidden space-y-3 text-xs overflow-y-auto max-h-[56vh] pr-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL GERENCIAR CLÃ (Adicionar/Importar nomes do Armory Forever)
+       ========================================================= -->
+  <div id="managerModalOverlay" onclick="if(event.target===this) closeRosterManager()"
+       class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-[#141012] border border-amber-500/40 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-wow text-lg font-bold text-amber-400">Gerenciar Membros do Clã</h3>
+        <button onclick="closeRosterManager()" class="text-stone-400 hover:text-white cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-stone-400 mb-3">
+        O roster agora é sincronizado automaticamente pela API da Blizzard. Esta lista manual não é mais necessária. Os dados são consultados diretamente na API oficial da Blizzard e salvos no cache local.
+      </p>
+      <textarea id="memberNamesInput" rows="8"
+                placeholder="Ex.:&#10;Ryu Beast&#10;Woodchuck Yamashi&#10;Xamã Zera"
+                class="w-full bg-black/70 border border-stone-700 rounded-xl p-3 text-xs text-white font-mono focus:outline-none focus:border-amber-500"></textarea>
+      <div class="flex justify-end gap-2 mt-4">
+        <button onclick="closeRosterManager()"
+                class="px-4 py-2 rounded-lg border border-stone-700 text-xs text-stone-300 hover:text-white cursor-pointer">
+          Cancelar
+        </button>
+        <button onclick="saveMembersList()"
+                class="px-4 py-2 rounded-lg bg-red-700 hover:bg-red-600 text-xs text-white font-semibold cursor-pointer">
+          Salvar e Sincronizar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'capivaros_templarios_members_v1';
+    const CACHE_KEY = 'capivaros_templarios_roster_cache_v1';
+
+    const CLASSES = {
+      1:  { name: 'Guerreiro', color: '#C79C6E', icon: '⚔️', slug: 'warrior', priorities: ['Força', 'Vigor', 'Crítico', 'Acerto'] },
+      3:  { name: 'Caçador',   color: '#ABD473', icon: '🏹', slug: 'hunter',  priorities: ['Agilidade', 'Poder de Ataque', 'Crítico', 'Intelecto'] },
+      4:  { name: 'Ladino',    color: '#FFF569', icon: '🗡️', slug: 'rogue',   priorities: ['Agilidade', 'Poder de Ataque', 'Crítico', 'Acerto'] },
+      5:  { name: 'Sacerdote', color: '#FFFFFF', icon: '✨', slug: 'priest',  priorities: ['Poder Mágico/Cura', 'Intelecto', 'Espírito', 'Vigor'] },
+      7:  { name: 'Xamã',      color: '#0070DE', icon: '⚡', slug: 'shaman',  priorities: ['Intelecto', 'Poder Mágico', 'Espírito', 'Vigor'] },
+      8:  { name: 'Mago',      color: '#69CCF0', icon: '❄️', slug: 'mage',    priorities: ['Intelecto', 'Poder Mágico', 'Espírito', 'Vigor'] },
+      9:  { name: 'Bruxo',     color: '#9482C9', icon: '💀', slug: 'warlock', priorities: ['Poder Mágico', 'Vigor', 'Intelecto', 'Crítico Mágico'] },
+      11: { name: 'Druida',    color: '#FF7D0A', icon: '🐾', slug: 'druid',   priorities: ['Intelecto / Agilidade', 'Vigor', 'Espírito', 'Poder Mágico'] }
+    };
+
+    const RACES = {
+      2: { name: 'Orc',        slug: 'orc' },
+      5: { name: 'Morto-Vivo', slug: 'scourge' },
+      6: { name: 'Tauren',     slug: 'tauren' },
+      8: { name: 'Troll',      slug: 'troll' }
+    };
+
+    const RANKS = {
+      0: 'MESTRE DA GUILDA',
+      1: 'OFICIAL',
+      2: 'VETERANO',
+      3: 'TEMPLÁRIO',
+      4: 'INICIADO'
+    };
+
+    const LEFT_SLOTS = [
+      { key: 'HEAD', label: 'Cabeça' },
+      { key: 'NECK', label: 'Pescoço' },
+      { key: 'SHOULDER', label: 'Ombros' },
+      { key: 'BACK', label: 'Costas' },
+      { key: 'CHEST', label: 'Peito' },
+      { key: 'SHIRT', label: 'Camisa' },
+      { key: 'TABARD', label: 'Tabardo' },
+      { key: 'WRIST', label: 'Pulsos' }
+    ];
+
+    const RIGHT_SLOTS = [
+      { key: 'HANDS', label: 'Mãos' },
+      { key: 'WAIST', label: 'Cintura' },
+      { key: 'LEGS', label: 'Pernas' },
+      { key: 'FEET', label: 'Pés' },
+      { key: 'FINGER_1', label: 'Anel 1' },
+      { key: 'FINGER_2', label: 'Anel 2' },
+      { key: 'TRINKET_1', label: 'Berloque 1' },
+      { key: 'TRINKET_2', label: 'Berloque 2' }
+    ];
+
+    const BOTTOM_SLOTS = [
+      { key: 'MAIN_HAND', label: 'Mão principal' },
+      { key: 'OFF_HAND', label: 'Mão secundária' },
+      { key: 'RANGED', label: 'À distância' }
+    ];
+
+    let allMembers = [];
+    let selectedClass = 'all';
+
+    function getSavedMemberList() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function openRosterManager() {
+      const current = getSavedMemberList();
+      const names = current.length > 0 ? current.map((m) => m.name) : allMembers.map((m) => m.name);
+      document.getElementById('memberNamesInput').value = names.join('\n');
+      const overlay = document.getElementById('managerModalOverlay');
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+    }
+
+    function closeRosterManager() {
+      const overlay = document.getElementById('managerModalOverlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    }
+
+    function saveMembersList() {
+      const text = document.getElementById('memberNamesInput').value;
+      const names = text
+        .split(/[\n,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const unique = [...new Set(names)].map((name, idx) => ({
+        name,
+        rank: idx === 0 ? 0 : 3
+      }));
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(unique));
+      closeRosterManager();
+      loadRoster(true);
+    }
+
+    async function loadRoster(force = false) {
+      const btn = document.getElementById('btnRefresh');
+      const statusBox = document.getElementById('statusBox');
+      const grid = document.getElementById('rosterGrid');
+
+      btn.disabled = true;
+      btn.textContent = 'Sincronizando...';
+
+      // Carrega cache local instantaneamente se existir
+      if (!force) {
+        try {
+          const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+          if (cached?.members?.length) {
+            allMembers = cached.members;
+            updateDashboard();
+            buildClassPills();
+            renderRoster();
+          }
+        } catch {}
+      }
+
+      try {
+        // O roster é obtido diretamente da guilda no namespace oficial do WoW Forever.
+        // Não é necessário manter uma lista manual no localStorage.
+        const url = force ? '/api/roster?refresh=1' : '/api/roster';
+        const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erro ao consultar a API.');
+
+        allMembers = data.members || [];
+        if (allMembers.length > 0) {
+          localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+        }
+
+        const dt = data.updatedAt ? new Date(data.updatedAt) : new Date();
+        const foundCount = allMembers.filter((m) => m.found).length;
+        document.getElementById('syncStatus').innerHTML = `
+          <span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+          <span>Atualizado às ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${allMembers.length} na guilda</span>
+        `;
+
+        if (allMembers.length === 0 && data.message) {
+          grid.classList.add('hidden');
+          statusBox.classList.remove('hidden');
+          statusBox.innerHTML = `
+            <div class="max-w-lg mx-auto panel-box rounded-xl p-6 text-center">
+              <p class="text-amber-300 font-semibold mb-2">Não foi possível carregar o roster</p>
+              <p class="text-xs text-stone-300 mb-4">${data.message}</p>
+              <button onclick="loadRoster(true)" class="px-4 py-2 rounded-lg bg-red-700 hover:bg-red-600 text-xs text-white font-semibold cursor-pointer">
+                ↻ Tentar novamente
+              </button>
+            </div>
+          `;
+        } else {
+          updateDashboard();
+          buildClassPills();
+          renderRoster();
+        }
+      } catch (err) {
+        if (allMembers.length === 0) {
+          statusBox.classList.remove('hidden');
+          statusBox.innerHTML = `<p class="text-red-400 font-semibold">⚠️ ${err.message}</p>`;
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '↻ Atualizar';
+      }
+    }
+
+    function updateDashboard() {
+      const valid = allMembers.filter((m) => m.found);
+      const total = allMembers.length;
+      const above10 = valid.filter((m) => (m.level || 0) >= 10).length;
+      const below10 = total - above10;
+
+      document.getElementById('statActive').textContent = above10;
+      document.getElementById('statTotalSub').textContent = `de ${total}`;
+      document.getElementById('statLowLevel').textContent = `${below10} abaixo do nível 10 ou sem sync`;
+
+      const withRole = valid.filter((m) => m.role);
+      const tanks = withRole.filter((m) => m.role === 'TANK').length;
+      const healers = withRole.filter((m) => m.role === 'HEALER').length;
+      const dps = withRole.filter((m) => m.role === 'DPS').length;
+      const sum = tanks + healers + dps || 1;
+
+      document.getElementById('compTank').textContent = tanks;
+      document.getElementById('compDps').textContent = dps;
+      document.getElementById('compHeal').textContent = healers;
+
+      document.getElementById('barTank').style.width = `${Math.round((tanks / sum) * 100)}%`;
+      document.getElementById('barDps').style.width = `${Math.round((dps / sum) * 100)}%`;
+      document.getElementById('barHeal').style.width = `${Math.round((healers / sum) * 100)}%`;
+
+      if (valid.length > 0) {
+        const top = valid[0];
+        const rankLabel = RANKS[top.rank] || `Posto ${top.rank}`;
+        document.getElementById('leaderName').textContent = top.name.toUpperCase();
+        document.getElementById('leaderInfo').textContent = `nível ${top.level ?? '—'} · ${rankLabel}`;
+      }
+    }
+
+    function buildClassPills() {
+      const container = document.getElementById('classPills');
+      const counts = {};
+      allMembers.forEach((m) => {
+        if (m.classId) counts[m.classId] = (counts[m.classId] || 0) + 1;
+      });
+
+      let html = `
+        <button onclick="setClassFilter('all')"
+                class="px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${selectedClass === 'all' ? 'bg-amber-500/20 border-amber-400 text-amber-300' : 'bg-stone-900/80 border-stone-800 text-stone-300 hover:border-stone-600'}">
+          <span>Todas</span>
+          <span class="px-1.5 rounded-full bg-black/50 text-[10px]">${allMembers.length}</span>
+        </button>
+      `;
+
+      Object.entries(CLASSES).forEach(([id, info]) => {
+        const count = counts[id] || 0;
+        if (count === 0) return;
+        const active = selectedClass === id;
+        html += `
+          <button onclick="setClassFilter('${id}')"
+                  class="px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${active ? 'bg-red-900/50 border-amber-400 text-white' : 'bg-stone-900/80 border-stone-800 text-stone-300 hover:border-stone-600'}">
+            <span>${info.icon}</span>
+            <span style="color: ${info.color}">${info.name}</span>
+            <span class="px-1.5 rounded-full bg-black/50 text-[10px] text-stone-400">${count}</span>
+          </button>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function setClassFilter(cls) {
+      selectedClass = cls;
+      buildClassPills();
+      renderRoster();
+    }
+
+    function timeAgo(timestamp) {
+      if (!timestamp) return '—';
+      const diffHours = Math.max(1, Math.floor((Date.now() - timestamp) / (1000 * 60 * 60)));
+      if (diffHours < 24) return `visto há ${diffHours}h`;
+      return `visto há ${Math.floor(diffHours / 24)}d`;
+    }
+
+    function renderRoster() {
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const grid = document.getElementById('rosterGrid');
+      const statusBox = document.getElementById('statusBox');
+
+      const filtered = allMembers
+        .map((m, idx) => ({ ...m, rankPos: idx + 1 }))
+        .filter((m) => {
+          const matchName = m.name.toLowerCase().includes(search);
+          const matchClass = selectedClass === 'all' || String(m.classId) === selectedClass;
+          return matchName && matchClass;
+        });
+
+      document.getElementById('visibleCount').textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        grid.classList.add('hidden');
+        statusBox.classList.remove('hidden');
+        statusBox.textContent = 'Nenhum guerreiro encontrado.';
+        return;
+      }
+
+      statusBox.classList.add('hidden');
+      grid.classList.remove('hidden');
+
+      grid.innerHTML = filtered.map((m) => {
+        const cls = CLASSES[m.classId] || { name: 'Indisponível', color: '#a8a29e', icon: '⚔️' };
+        const race = RACES[m.raceId]?.name || '—';
+        const rankLabel = RANKS[m.rank] || `POSTO ${m.rank}`;
+        const isFirst = m.rankPos === 1 && m.found;
+
+        return `
+          <div onclick="openCharModal('${encodeURIComponent(m.name)}', '${m.realm || ''}', '${m.namespace || ''}')"
+               class="char-card ${isFirst ? 'rank-1' : ''} rounded-xl overflow-hidden flex flex-col justify-between cursor-pointer">
+            <div class="relative h-52 bg-gradient-to-b from-red-950/50 via-stone-900 to-stone-950 flex items-center justify-center overflow-hidden">
+              <span class="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded text-[11px] font-extrabold ${isFirst ? 'bg-amber-400 text-black' : 'bg-black/70 text-stone-300 border border-stone-700'}">
+                ${isFirst ? '👑 1º' : `#${m.rankPos}`}
+              </span>
+
+              <span class="absolute top-2.5 right-2.5 z-10 w-7 h-7 rounded-full bg-black/75 border border-stone-700 flex items-center justify-center text-xs">
+                ${cls.icon}
+              </span>
+
+              ${m.render ? `
+                <img src="${m.render}" alt="${m.name}" class="h-full w-full object-cover object-top scale-110" loading="lazy" />
+              ` : `
+                <div class="text-center text-stone-600 px-3">
+                  <span class="text-4xl block mb-1 opacity-40">${cls.icon}</span>
+                  <span class="text-[10px] uppercase tracking-wider">${m.found ? 'Sem render 3D' : 'Não encontrado'}</span>
+                </div>
+              `}
+
+              <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#120e0f] to-transparent"></div>
+              <div class="absolute bottom-2 left-3 z-10 w-11 h-11 rounded-full bg-stone-950 border-2 ${(m.level || 0) >= 60 ? 'border-amber-400' : 'border-red-600'} flex flex-col items-center justify-center shadow-lg">
+                <span class="text-sm font-black leading-none text-white">${m.level ?? '—'}</span>
+                <span class="text-[8px] uppercase text-stone-400 tracking-tighter">NÍVEL</span>
+              </div>
+            </div>
+
+            <div class="p-3.5 pt-2 flex-1 flex flex-col justify-between">
+              <div>
+                <h3 class="font-wow font-bold text-base tracking-wide truncate" style="color: ${cls.color}">
+                  ${m.name.toUpperCase()}
+                </h3>
+                <p class="text-[10px] text-amber-400/80 font-semibold tracking-wider mt-0.5">
+                  ⚔️ ${rankLabel}
+                </p>
+                <p class="text-xs text-stone-300 mt-1">
+                  <span style="color: ${cls.color}">${cls.name}</span> · ${race}
+                </p>
+
+                <div class="flex items-center justify-between text-[11px] text-stone-400 mt-1.5 pb-2.5 border-b border-stone-800/80">
+                  <span>${m.specName ? `✦ ${m.specName}` : '✦ —'}</span>
+                  <span class="font-mono text-stone-500">${m.talentSplit || ''}</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 my-2.5 text-center">
+                <div class="bg-black/40 border border-stone-800/80 rounded-lg py-1.5">
+                  <p class="text-[9px] uppercase text-stone-500 font-semibold">ILVL</p>
+                  <p class="text-sm font-extrabold text-stone-200">${m.avgIlvl ?? '—'}</p>
+                </div>
+                <div class="bg-black/40 border border-stone-800/80 rounded-lg py-1.5">
+                  <p class="text-[9px] uppercase text-stone-500 font-semibold">GEARSCORE</p>
+                  <p class="text-sm font-extrabold text-amber-400">${m.gearScore ?? '—'}</p>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between text-[10px] text-stone-500 pt-1">
+                <span class="text-emerald-400/80">${m.found ? ((m.level || 0) >= 60 ? 'pronto p/ raid' : 'clique p/ inspecionar') : 'indisponível na API'}</span>
+                <span>${timeAgo(m.lastLogin)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================
+    // LÓGICA DO MODAL INTERNO DO PERSONAGEM
+    // =========================================================
+    function handleModalBackdropClick(e) {
+      if (e.target.id === 'charModalOverlay') {
+        closeCharModal();
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeCharModal();
+        closeRosterManager();
+      }
+    });
+
+    function closeCharModal() {
+      const overlay = document.getElementById('charModalOverlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    }
+
+    function switchModalTab(tab) {
+      ['sugestoes', 'talentos', 'atributos'].forEach((t) => {
+        const btn = document.getElementById(`tabBtn-${t}`);
+        const panel = document.getElementById(`tabPanel-${t}`);
+        if (t === tab) {
+          btn.classList.add('bg-stone-800', 'text-amber-300');
+          btn.classList.remove('text-stone-400');
+          panel.classList.remove('hidden');
+        } else {
+          btn.classList.remove('bg-stone-800', 'text-amber-300');
+          btn.classList.add('text-stone-400');
+          panel.classList.add('hidden');
+        }
+      });
+    }
+
+    async function openCharModal(encodedName) {
+      const name = decodeURIComponent(encodedName);
+      const summary = allMembers.find((m) => m.name === name) || {};
+      const cls = CLASSES[summary.classId] || { name: 'Classe', color: '#ffffff', icon: '⚔️', priorities: [] };
+      const raceName = RACES[summary.raceId]?.name || 'Horda';
+      const armorySlug = name.trim().toLowerCase().replace(/\s+/g, '-');
+
+      const overlay = document.getElementById('charModalOverlay');
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+
+      document.getElementById('modalLevel').textContent = summary.level ?? '—';
+      document.getElementById('modalCharName').textContent = name.toUpperCase();
+      document.getElementById('modalSubHeader').innerHTML = `
+        <span style="color: ${cls.color}" class="font-semibold">${cls.icon} ${cls.name}</span>
+        <span>· ${raceName}</span>
+        <span>· ${RANKS[summary.rank] || ''}</span>
+      `;
+      document.getElementById('modalIlvl').textContent = summary.avgIlvl ?? '—';
+      document.getElementById('modalGs').textContent = summary.gearScore ?? '—';
+      document.getElementById('modalSeen').textContent = timeAgo(summary.lastLogin);
+      document.getElementById('modalArmoryLink').href = `https://worldofwarcraft.blizzard.com/pt-br/forever/us/armory/character/${encodeURIComponent(armorySlug)}`;
+
+      document.getElementById('modalLoading').classList.remove('hidden');
+      document.getElementById('modalContent').classList.add('hidden');
+      switchModalTab('sugestoes');
+
+      try {
+        const res = await fetch(`/api/character?name=${encodeURIComponent(name)}`);
+        const detail = await res.json();
+        if (!res.ok) throw new Error(detail.error || 'Erro ao carregar personagem');
+
+        renderModalDetail(detail, summary);
+      } catch (err) {
+        document.getElementById('modalLoading').innerHTML = `<p class="text-red-400">⚠️ ${err.message}</p>`;
+      }
+    }
+
+    function renderSlotHtml(slotObj, equippedItem) {
+      if (!equippedItem) {
+        return `
+          <div class="flex items-center gap-2 p-1.5 rounded-lg bg-black/40 border border-stone-800/70 opacity-60">
+            <div class="w-9 h-9 rounded bg-stone-900 border border-stone-800 shrink-0"></div>
+            <div class="min-w-0">
+              <p class="text-[11px] text-stone-500 truncate">${slotObj.label}</p>
+              <p class="text-[10px] text-stone-600">vazio</p>
+            </div>
+          </div>
+        `;
+      }
+
+      const qClass = `q-${equippedItem.quality || 'COMMON'}`;
+      const whUrl = equippedItem.itemId ? `https://www.wowhead.com/forever/pt/item=${equippedItem.itemId}` : '#';
+
+      return `
+        <a href="${whUrl}" target="_blank" rel="noopener noreferrer"
+           data-wowhead="item=${equippedItem.itemId || ''}&domain=forever.pt"
+           class="flex items-center gap-2 p-1.5 rounded-lg bg-stone-900/90 border border-stone-800 hover:border-amber-500/60 transition group">
+          <div class="w-9 h-9 rounded border ${qClass} bg-black shrink-0 overflow-hidden">
+            ${equippedItem.icon ? `<img src="${equippedItem.icon}" alt="" class="w-full h-full object-cover" />` : ''}
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="text-[11px] font-semibold truncate ${qClass}">${equippedItem.name}</p>
+            <p class="text-[10px] text-stone-400 truncate">${slotObj.label}${equippedItem.level ? ` · iLvl ${equippedItem.level}` : ''}</p>
+          </div>
+        </a>
+      `;
+    }
+
+    function renderModalDetail(detail, summary) {
+      document.getElementById('modalLoading').classList.add('hidden');
+      document.getElementById('modalContent').classList.remove('hidden');
+
+      // Render 3D / Imagem do personagem
+      const img = document.getElementById('modalRenderImg');
+      const fallback = document.getElementById('modalRenderFallback');
+      if (detail.render) {
+        img.src = detail.render;
+        img.classList.remove('hidden');
+        fallback.classList.add('hidden');
+      } else {
+        img.classList.add('hidden');
+        fallback.classList.remove('hidden');
+      }
+
+      // Mapear equipamentos por slot
+      const equipMap = {};
+      (detail.equipment || []).forEach((it) => {
+        equipMap[it.slot] = it;
+      });
+
+      document.getElementById('slotsLeft').innerHTML = LEFT_SLOTS.map((s) => renderSlotHtml(s, equipMap[s.key])).join('');
+      document.getElementById('slotsRight').innerHTML = RIGHT_SLOTS.map((s) => renderSlotHtml(s, equipMap[s.key])).join('');
+      document.getElementById('slotsBottom').innerHTML = BOTTOM_SLOTS.map((s) => renderSlotHtml(s, equipMap[s.key])).join('');
+
+      // Reativa tooltips do Wowhead nos links recém-criados
+      if (window.$WowheadPower?.refreshLinks) {
+        window.$WowheadPower.refreshLinks();
+      }
+
+      // 1. Aba Sugestões (Análise real dos slots equipados)
+      const cls = CLASSES[detail.classId || summary.classId] || { name: 'Classe', priorities: [] };
+      const allSlots = [...LEFT_SLOTS, ...RIGHT_SLOTS, ...BOTTOM_SLOTS].filter((s) => s.key !== 'SHIRT' && s.key !== 'TABARD');
+      const weakSlots = allSlots.filter((s) => {
+        const it = equipMap[s.key];
+        if (!it) return true;
+        return it.quality === 'POOR' || it.quality === 'COMMON' || it.quality === 'UNCOMMON';
+      });
+      const okCount = allSlots.length - weakSlots.length;
+
+      document.getElementById('tabPanel-sugestoes').innerHTML = `
+        <div class="p-3 rounded-xl bg-black/50 border border-stone-800">
+          <p class="font-wow font-bold text-amber-400 text-sm">${summary.specName ? summary.specName.toUpperCase() : cls.name.toUpperCase()}</p>
+          <p class="text-[11px] text-stone-400 mt-1">Prioridade de atributos da classe:</p>
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            ${(cls.priorities || []).map((p, i) => `
+              <span class="px-2 py-0.5 rounded-full bg-stone-900 border border-stone-700 text-[10px] text-stone-200">
+                <b class="text-amber-400">${i + 1}</b> ${p}
+              </span>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] px-1">
+          <span class="text-red-400 font-bold">${weakSlots.length} PARA MELHORAR</span>
+          <span class="text-emerald-400 font-bold">${okCount} SLOTS OK (RARO+)</span>
+        </div>
+
+        <div class="space-y-2">
+          ${weakSlots.length === 0 ? `
+            <p class="text-emerald-400 text-center py-6">Todos os slots principais estão com itens Raros ou Épicos.</p>
+          ` : weakSlots.map((s) => {
+            const it = equipMap[s.key];
+            return `
+              <div class="p-2.5 rounded-lg bg-black/40 border border-stone-800/90 flex items-center justify-between">
+                <div>
+                  <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold uppercase mr-1.5">${it ? 'MELHORAR' : 'VAZIO'}</span>
+                  <span class="font-semibold text-stone-200">${s.label}</span>
+                  <p class="text-[11px] text-stone-400 mt-0.5">${it ? `${it.name} (iLvl ${it.level || '?'})` : 'Nenhum item equipado neste slot'}</p>
+                </div>
+                <a href="https://www.wowhead.com/forever/pt/items" target="_blank" rel="noopener noreferrer"
+                   class="text-[10px] text-amber-400 hover:underline shrink-0">
+                  Buscar ↗
+                </a>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      // 2. Aba Talentos
+      const trees = detail.specializations || [];
+      document.getElementById('tabTalentSplit').textContent = trees.length ? trees.map((t) => t.spentPoints).join('/') : '';
+      document.getElementById('tabPanel-talentos').innerHTML = trees.length === 0
+        ? `<p class="text-stone-500 text-center py-8">Talentos indisponíveis na API para este personagem.</p>`
+        : `
+          <div class="grid grid-cols-1 gap-3">
+            ${trees.map((tree) => `
+              <div class="p-3 rounded-xl bg-black/50 border border-stone-800">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="font-bold text-amber-400 uppercase">${tree.name}</span>
+                  <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">${tree.spentPoints} pts</span>
+                </div>
+                ${tree.talents.length === 0 ? `<p class="text-stone-500 text-[11px]">Nenhum ponto investido.</p>` : `
+                  <div class="flex flex-wrap gap-1.5">
+                    ${tree.talents.map((tal) => `
+                      <a href="${tal.spellId ? `https://www.wowhead.com/forever/pt/spell=${tal.spellId}` : '#'}"
+                         target="_blank" rel="noopener noreferrer"
+                         class="px-2 py-1 rounded bg-stone-900 border border-stone-700 hover:border-amber-400 text-[11px] text-stone-200">
+                        ${tal.name} <b class="text-amber-400">(${tal.rank})</b>
+                      </a>
+                    `).join('')}
+                  </div>
+                `}
+              </div>
+            `).join('')}
+          </div>
+        `;
+
+      // 3. Aba Atributos
+      const st = detail.stats;
+      const fmt = (val, suffix = '') => (val !== null && val !== undefined ? `${typeof val === 'number' && !Number.isInteger(val) ? val.toFixed(2) : val}${suffix}` : '—');
+      document.getElementById('tabPanel-atributos').innerHTML = !st
+        ? `<p class="text-stone-500 text-center py-8">Atributos indisponíveis na API para este personagem.</p>`
+        : `
+          <div class="grid grid-cols-2 gap-3">
+            <div class="p-3 rounded-xl bg-black/50 border border-stone-800 space-y-1.5">
+              <p class="text-[10px] uppercase tracking-wider text-amber-400 font-bold mb-1">GERAL</p>
+              <div class="flex justify-between"><span class="text-stone-400">Vida</span><b>${fmt(st.health)}</b></div>
+              <div class="flex justify-between"><span class="text-stone-400">${st.powerType}</span><b>${fmt(st.power)}</b></div>
+              <div class="flex justify-between"><span class="text-stone-400">Força</span><b>${fmt(st.strength)}</b></div>
+              <div class="flex justify-between"><span class="text-stone-400">Agilidade</span><b>${fmt(st.agility)}</b></div>
+              <div class="flex justify-between"><span class="text-stone-400">Vigor</span><b>${fmt(st.stamina)}</b></div>
+              <div class="flex justify-between"><span class="text-stone-400">Intelecto</span><b>${fmt(st.intellect)}</b></div>
+              <div class="flex justify-between"><span class="text-stone-400">Espírito</span><b>${fmt(st.spirit)}</b></div>
+            </div>
+
+            <div class="space-y-3">
+              <div class="p-3 rounded-xl bg-black/50 border border-stone-800 space-y-1.5">
+                <p class="text-[10px] uppercase tracking-wider text-amber-400 font-bold mb-1">ATAQUE & FEITIÇOS</p>
+                <div class="flex justify-between"><span class="text-stone-400">Poder de Ataque</span><b>${fmt(st.attackPower)}</b></div>
+                <div class="flex justify-between"><span class="text-stone-400">Crítico Corpo a Corpo</span><b>${fmt(st.meleeCrit, '%')}</b></div>
+                <div class="flex justify-between"><span class="text-stone-400">Poder Mágico</span><b>${fmt(st.spellPower)}</b></div>
+                <div class="flex justify-between"><span class="text-stone-400">Crítico Mágico</span><b>${fmt(st.spellCrit, '%')}</b></div>
+                <div class="flex justify-between"><span class="text-stone-400">Regen. de Mana</span><b>${fmt(st.manaRegen)}</b></div>
+              </div>
+
+              <div class="p-3 rounded-xl bg-black/50 border border-stone-800 space-y-1.5">
+                <p class="text-[10px] uppercase tracking-wider text-amber-400 font-bold mb-1">DEFESA</p>
+                <div class="flex justify-between"><span class="text-stone-400">Armadura</span><b>${fmt(st.armor)}</b></div>
+                <div class="flex justify-between"><span class="text-stone-400">Defesa</span><b>${fmt(st.defense)}</b></div>
+                <div class="flex justify-between"><span class="text-stone-400">Esquiva</span><b>${fmt(st.dodge, '%')}</b></div>
+                <div class="flex justify-between"><span class="text-stone-400">Aparo</span><b>${fmt(st.parry, '%')}</b></div>
+              </div>
+            </div>
+          </div>
+        `;
+    }
+
+    loadRoster(false);
+  </script>
+</body>
+</html>

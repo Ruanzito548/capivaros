@@ -1,0 +1,10 @@
+{
+  "name": "capivaros-templarios",
+  "version": "2.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Portal da guilda Capivaros Templários - Horda - WoW Forever US PvP",
+  "scripts": {
+    "dev": "vercel dev"
+  }
+}

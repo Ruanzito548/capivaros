@@ -1,5 +1,16 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Roster do WoW Forever
+
+A página `/time/wowtbc` carrega os personagens diretamente do roster da guilda na API da Blizzard; ela não depende dos membros cadastrados no Firebase. Configure no ambiente do servidor:
+
+- `BLIZZARD_CLIENT_ID` e `BLIZZARD_CLIENT_SECRET`
+- `WOW_REGION` (opcional; padrão `us`)
+- `WOW_GUILD_NAME` (opcional; padrão `Capivaros Templários`)
+- `WOW_GUILD_SLUG` (opcional; padrão derivado do nome, preservando acentos)
+
+O endpoint `/api/roster` mantém o resultado em cache por cinco minutos. Use `/api/roster?refresh=1` para atualizar o roster imediatamente.
+
 ## Getting Started
 
 First, run the development server:
