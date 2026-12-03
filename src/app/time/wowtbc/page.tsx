@@ -530,7 +530,7 @@ export default function WowTbcPage() {
                       : "border-amber-900/30"
                   }`}
                 >
-                  <div className="relative flex h-52 items-center justify-center overflow-hidden bg-gradient-to-b from-red-950/50 via-stone-900 to-stone-950">
+                  <div className="relative flex h-[26rem] items-center justify-center overflow-hidden bg-gradient-to-b from-red-950/50 via-stone-900 to-stone-950">
                     <span
                       className={`absolute left-2.5 top-2.5 z-10 rounded px-2 py-0.5 text-[11px] font-extrabold ${
                         member.rank === 0
@@ -547,7 +547,7 @@ export default function WowTbcPage() {
                       <img
                         src={member.render}
                         alt={member.name}
-                        className="h-full w-full scale-110 object-cover object-top"
+                        className="h-full w-full object-cover object-top"
                         loading="lazy"
                       />
                     ) : (
