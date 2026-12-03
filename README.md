@@ -9,7 +9,7 @@ A página `/time/wowtbc` carrega os personagens diretamente do roster da guilda 
 - `WOW_GUILD_NAME` (opcional; padrão `Capivaros Templários`)
 - `WOW_GUILD_SLUG` (opcional; padrão derivado do nome, preservando acentos)
 
-O endpoint `/api/roster` mantém o resultado em cache por cinco minutos. Use `/api/roster?refresh=1` para atualizar o roster imediatamente.
+O endpoint `/api/roster` mantém o resultado em cache por cinco minutos. Use `/api/roster?refresh=1` para atualizar o roster imediatamente. Os cartões permitem abrir o perfil do personagem; `/api/character?name=...` carrega imagem, equipamentos, talentos e atributos sob demanda.
 
 ## Getting Started
 

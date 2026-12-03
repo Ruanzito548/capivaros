@@ -36,12 +36,20 @@ interface RosterMember {
   faction: string | null;
   rank: number;
   found: boolean;
+  render: string | null;
+  lastLogin: number | null;
+  avgIlvl: number | null;
+  gearScore: number | null;
+  specName: string | null;
+  talentSplit: string | null;
+  role: string | null;
 }
 
 interface RosterPayload {
   guild: string;
   guildSlug: string;
   faction: string | null;
+  region: string;
   ruleset: string | null;
   rulesetId: number | null;
   sourceMode: "blizzard_forever_auto";
@@ -171,6 +179,13 @@ export async function GET(request: Request) {
         faction: character.faction?.type || guild.faction?.type || null,
         rank: finiteNumber(rank) ?? 99,
         found: level !== null && level >= 10,
+        render: null,
+        lastLogin: null,
+        avgIlvl: null,
+        gearScore: null,
+        specName: null,
+        talentSplit: null,
+        role: null,
       } satisfies RosterMember;
     });
 
@@ -185,6 +200,7 @@ export async function GET(request: Request) {
       guild: guild.name || guildName,
       guildSlug,
       faction: guild.faction?.type || null,
+      region,
       ruleset: guild.ruleset?.name || null,
       rulesetId: finiteNumber(guild.ruleset?.id),
       sourceMode: "blizzard_forever_auto",
